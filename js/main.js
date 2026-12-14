@@ -6,6 +6,7 @@ import { initRace, startRace, togglePause, stopRace, setTouchInput, applyGraphic
 
 loadSave();
 document.documentElement.style.setProperty('--container-bg',`url(${ASSETS['container.webp']})`);
+document.documentElement.style.setProperty('--menu-panel-bg',`url(${ASSETS['menu-panel.webp']})`);
 const app=document.getElementById('app');
 const canvas=document.getElementById('raceCanvas');
 let screen='loading', selectedLevel=Math.min(save.unlockedLevel,CONFIG.levels), musicStarted=false;
