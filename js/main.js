@@ -51,7 +51,7 @@ function scrLoading(){
     if(p>=100){clearInterval(iv); setTimeout(()=>{ go('menu'); maybeDailyPopup(); },350);} },160);
 }
 function scrMenu(){
-  show(page('bg-main.webp',`${topbar()}<img class="logo-img menu-logo" src="${ASSETS['logo.webp']}" alt="Jetlagoon Rush">
+  show(page('loading.webp',`${topbar()}
    <nav class="panel2 menu-panel2">
      <button class="btn2 teal play" data-go="levels">▶ PLAY</button>
      <div class="grid2">
