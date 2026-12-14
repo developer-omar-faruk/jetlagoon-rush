@@ -167,18 +167,49 @@ function buildTrack(level,map){
   const fronds=new THREE.InstancedMesh(frondG,new THREE.MeshStandardMaterial({map:leafTex(),roughness:.85,flatShading:true,side:THREE.DoubleSide}),nP*F);
   const nuts=new THREE.InstancedMesh(new THREE.SphereGeometry(.24,8,6),new THREE.MeshStandardMaterial({color:0x6b4423}),nP*3);
   const clouds=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9}),90);
-  let pi=0,fi=0,ni=0,ci=0;
+  const domeGeo=new THREE.SphereGeometry(1,28,12,0,Math.PI*2,0,Math.PI/2);
+  const foamTex=makeTex((x,sz)=>{ const gr=x.createRadialGradient(sz/2,sz/2,0,sz/2,sz/2,sz/2);
+    gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(.66,'rgba(255,255,255,0)');
+    gr.addColorStop(.78,'rgba(255,255,255,.95)'); gr.addColorStop(.9,'rgba(255,255,255,.35)');
+    gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=gr; x.fillRect(0,0,sz,sz); },256,1);
+  foamTex.wrapS=foamTex.wrapT=THREE.ClampToEdgeWrapping;
+  const foamGeo=new THREE.CircleGeometry(1.3,40); foamGeo.rotateX(-Math.PI/2);
+  const foamMat=new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:.75,depthWrite:false});
+  let pi=0,fi=0,ni=0,ci=0,watchN=0;
   for(let i=0;i<18;i++){
     const t=(i+Math.random()*.7)/18; curve.getPointAt(Math.min(t,1),V); curve.getTangentAt(Math.min(t,1),T); N.set(-T.z,0,T.x);
     const side=i%2?1:-1, dist=27+Math.random()*30;
     const ix=V.x+N.x*dist*side, iz=V.z+N.z*dist*side, r=13+Math.random()*14;
     const grp=new THREE.Group(); grp.userData.t=Math.min(t,1);
-    const isl=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*1.3,3.2,14),islMat);
-    isl.position.set(ix,.5,iz); isl.receiveShadow=true; grp.add(isl);
-    const grass=new THREE.Mesh(new THREE.CylinderGeometry(r*.66,r*.78,1.1,14),grassMat);
-    grass.position.set(ix,2.2,iz); grp.add(grass);
-    const foam=new THREE.Mesh(new THREE.TorusGeometry(r*1.22,.55,6,36),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));
-    foam.rotation.x=Math.PI/2; foam.position.set(ix,.12,iz); foam.scale.z=.35; grp.add(foam);
+    const isl=new THREE.Mesh(domeGeo,islMat);
+    isl.scale.set(r,2.6,r*.92); isl.position.set(ix,-.5,iz);
+    isl.receiveShadow=true; isl.castShadow=true; grp.add(isl);
+    const grass=new THREE.Mesh(domeGeo,grassMat);
+    grass.scale.set(r*.78,3.0,r*.72); grass.position.set(ix,-.5,iz);
+    grass.receiveShadow=true; grass.castShadow=true; grp.add(grass);
+    const foam=new THREE.Mesh(foamGeo,foamMat);
+    foam.scale.set(r,1,r*.92); foam.position.set(ix,.08,iz); foam.renderOrder=1; grp.add(foam);
+    // watch tower on some islands: wooden legs, cabin, pyramid roof, railing
+    if(watchN<4 && i%4===1){ watchN++;
+      const wt=new THREE.Group(); const _wd2=woodTex();
+      const woodM=new THREE.MeshStandardMaterial({map:_wd2,bumpMap:_wd2,bumpScale:.6,roughness:.9});
+      [[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]].forEach(([lx,lz])=>{
+        const leg=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,7,8),woodM);
+        leg.position.set(lx*.8,3.5,lz*.8); leg.rotation.z=-lx*.06; leg.rotation.x=lz*.06;
+        leg.castShadow=true; wt.add(leg); });
+      const deck=new THREE.Mesh(new THREE.BoxGeometry(4.6,.4,4.6),woodM);
+      deck.position.y=7.1; deck.castShadow=true; deck.receiveShadow=true; wt.add(deck);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.4,2.4,3.4),
+        new THREE.MeshStandardMaterial({color:0xf3e2c2,roughness:.85}));
+      cabin.position.y=8.5; cabin.castShadow=true; wt.add(cabin);
+      const win=new THREE.Mesh(new THREE.BoxGeometry(3.5,.9,3.5),
+        new THREE.MeshStandardMaterial({color:0x1c3d5a,roughness:.2,metalness:.3}));
+      win.position.y=8.9; wt.add(win);
+      const roof=new THREE.Mesh(new THREE.ConeGeometry(3.2,2.0,4),
+        new THREE.MeshStandardMaterial({color:0xc0392b,roughness:.8,flatShading:true}));
+      roof.position.y=10.7; roof.rotation.y=Math.PI/4; roof.castShadow=true; wt.add(roof);
+      wt.position.set(ix,2.2,iz); grp.add(wt);
+    }
     const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(r*.30,0),rockMat);
     rock.position.set(ix+r*.35,1.8,iz-r*.2); rock.castShadow=true; grp.add(rock);
     scene.add(grp); scenery.push(grp);
