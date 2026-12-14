@@ -38,12 +38,13 @@ const title2=t=>`<h1 class="title2">${t}</h1>`;
 const titleImg=(name,alt)=>`<img class="title-img" src="${ASSETS['title-'+name+'.webp']}" alt="${alt}">`;
 
 function scrLoading(){
-  show(page('bg-sea.webp',`<div class="load-box">
-    <img class="load-rider" src="${ASSETS['rider.webp']}" alt="">
-    <img class="logo-img" src="${ASSETS['logo.webp']}" alt="Jetlagoon Rush">
-    <div class="loadbar2"><i id="loadFill"></i><span id="loadPct">0%</span></div>
-    <p class="tip2">Tip: Collect coins on the track and pass gates for boost!</p>
-  </div>`));
+  show(`<div class="load-full">
+    <img class="load-img" src="${ASSETS['loading.webp']}" alt="Jetlagoon Rush">
+    <div class="load-bottom">
+      <div class="loadbar2"><i id="loadFill"></i><span id="loadPct">0%</span></div>
+      <p class="tip2">Tip: Collect coins on the track and pass gates for boost!</p>
+    </div>
+  </div>`);
   let p=0; const iv=setInterval(()=>{ p=Math.min(100,p+Math.random()*16+6);
     const f=document.getElementById('loadFill'),t=document.getElementById('loadPct');
     if(f)f.style.width=p+'%'; if(t)t.textContent=Math.floor(p)+'%';
