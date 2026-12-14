@@ -434,3 +434,8 @@ input[type=range]{cursor:pointer}
 .racemap-panel2 .row2{font-size:2.7vmin;padding:.7vmin 0;flex-direction:column;align-items:flex-start;gap:.4vmin}
 .racemap-panel2 .row2 b{font-size:2.9vmin}
 .racemap-panel2 .btn2.big{grid-column:1/-1;width:72%;margin:0 auto;font-size:3.2vmin;padding:1.7vmin 3vmin}
+
+/* manual controls: gas/brake/nos buttons */
+.touch.right{gap:1.2vmin}
+#gasBtn,#brakeBtn{width:11vmin;height:11vmin;font-size:2.6vmin;line-height:1.1}
+#boostBtn{width:auto;height:auto;border-radius:2.4vmin;padding:1.6vmin 3vmin;font-size:3vmin}

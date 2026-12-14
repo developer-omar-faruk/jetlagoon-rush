@@ -102,6 +102,7 @@ function scrRaceMap(){
      <img class="racemap-img" src="${ASSETS['racemap.webp']}" alt="Race map">
      <div class="row2">🏁 DISTANCE<b>${(CONFIG.trackLength(selectedLevel)/1000).toFixed(1)} KM</b></div>
      <div class="row2">🪙 COINS ON TRACK<b>${CONFIG.trackCoins}</b></div>
+     <div class="row2" style="font-size:2vmin">🎮 CONTROLS<b>W/⬆ GAS · S/⬇ BRAKE · A D STEER · F NOS · C CAMERA · T LOOK BACK · R RESET</b></div>
      <button class="btn2 teal big" data-act="startRace">▶ START RACE</button>
    </div>`));
 }
@@ -208,7 +209,7 @@ function scrSettings(){
        <span class="set-val">${s.vibration?'ON':'OFF'}</span>
        <button class="toggle2 ${s.vibration?'on':''}" data-act="vibration" aria-label="Vibration"></button></div>
      <div class="set-row2"><label>🎮 CONTROLS</label>
-       <span class="tip2">◀ ▶ / A D steer · SPACE boost · ESC pause · Touch buttons on mobile</span></div>
+       <span class="tip2">W/⬆ gas · S/⬇ brake · A D steer · F/Space NOS · C camera · T look back · R reset · ESC pause</span></div>
      <div class="btn-row">
        <button class="btn2 red" data-act="resetData">⚠️ RESET DATA</button>
        <button class="btn2 blue" data-go="menu">◀ BACK</button>
@@ -232,7 +233,7 @@ function buildHud(){
       <canvas id="miniMap" width="340" height="190"></canvas><div id="hudTurn">STRAIGHT ⬆</div></div>
     <div id="hudMsg"></div><div id="hudCount"></div>
     <div class="touch left"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div>
-    <div class="touch right"><button class="tbtn" id="boostBtn">⚡ BOOST</button>
+    <div class="touch right"><button class="tbtn" id="gasBtn">⬆ GAS</button><button class="tbtn" id="brakeBtn">⬇ BRAKE</button><button class="tbtn" id="boostBtn">⚡ NOS</button>
       <div id="boostBar"><i id="boostFill" style="width:55%"></i></div>
       <div id="speedo"><span id="hSpeed">0</span> KM/H</div></div>
     <div id="pauseOverlay"></div>
@@ -244,7 +245,7 @@ function buildHud(){
     const off=e=>{e.preventDefault();setTouchInput(key,false);};
     b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);
     b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off); };
-  hold('tLeft','left');hold('tRight','right');hold('boostBtn','boost');
+  hold('tLeft','left');hold('tRight','right');hold('boostBtn','boost');hold('gasBtn','gas');hold('brakeBtn','brake');
   el('pauseBtn').onclick=()=>{ togglePause(); };
 }
 const el=id=>document.getElementById(id);

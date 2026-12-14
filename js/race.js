@@ -6,7 +6,8 @@ import { sfx, vibrate } from './audio.js';
 // Smooth 3D race: spline track, delta-time, shared geo/mat, instancing, capped pixel ratio.
 let renderer, scene, camera, curve, curveLen, raf=0, lastT=0;
 let racers=[], coins=[], gates=[], obstacles=[], water, spray=[], scenery=[];
-let state=null, input={left:false,right:false,boost:false};
+let state=null, input={left:false,right:false,boost:false,gas:false,brake:false,lookBack:false};
+let camMode=0; // 0 chase, 1 far, 2 close
 const V=new THREE.Vector3(), V2=new THREE.Vector3(), T=new THREE.Vector3(), N=new THREE.Vector3();
 const dummy=new THREE.Object3D();
 let coinMesh, onHud=null, onFinish=null;
@@ -16,7 +17,7 @@ let coinMesh, onHud=null, onFinish=null;
 function makeTex(draw,size=256,rep=8){
   const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);
-  t.colorSpace=THREE.SRGBColorSpace;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 const waterTex=()=>makeTex((x,s)=>{x.fillStyle='#ffffff';x.fillRect(0,0,s,s);
   for(let i=0;i<900;i++){x.strokeStyle=`rgba(255,255,255,${.25+Math.random()*.6})`;x.lineWidth=1+Math.random()*1.6;
@@ -31,21 +32,61 @@ const grassTex=()=>makeTex((x,s)=>{x.fillStyle='#2fae5f';x.fillRect(0,0,s,s);
   for(let i=0;i<3200;i++){x.strokeStyle=Math.random()<.5?'rgba(10,90,40,.55)':'rgba(140,230,150,.5)';
     const px=Math.random()*s,py=Math.random()*s;x.beginPath();x.moveTo(px,py);x.lineTo(px+(Math.random()-.5)*3,py-4-Math.random()*5);x.stroke();}},256,5);
 
+const rockTex=()=>makeTex((x,s)=>{x.fillStyle='#7d8894';x.fillRect(0,0,s,s);
+  for(let i=0;i<240;i++){const px=Math.random()*s,py=Math.random()*s,r=6+Math.random()*30;
+    x.fillStyle=`rgba(${90+Math.random()*70|0},${100+Math.random()*60|0},${105+Math.random()*55|0},.55)`;
+    x.beginPath();x.moveTo(px,py);for(let k=0;k<6;k++)x.lineTo(px+(Math.random()-.5)*r*2,py+(Math.random()-.5)*r*2);x.fill();}
+  for(let i=0;i<90;i++){x.strokeStyle='rgba(40,48,58,.5)';x.lineWidth=1+Math.random()*2;
+    const px=Math.random()*s,py=Math.random()*s;x.beginPath();x.moveTo(px,py);
+    x.lineTo(px+(Math.random()-.5)*70,py+(Math.random()-.5)*70);x.stroke();}
+  for(let i=0;i<1400;i++){x.fillStyle=Math.random()<.5?'rgba(255,255,255,.25)':'rgba(20,26,34,.3)';
+    x.fillRect(Math.random()*s,Math.random()*s,2,2);}},512,3);
+const cliffTex=()=>makeTex((x,s)=>{x.fillStyle='#6d7a58';x.fillRect(0,0,s,s);
+  for(let i=0;i<200;i++){const px=Math.random()*s,py=Math.random()*s,r=8+Math.random()*36;
+    x.fillStyle=`rgba(${80+Math.random()*60|0},${105+Math.random()*55|0},${60+Math.random()*40|0},.6)`;
+    x.beginPath();x.arc(px,py,r,0,7);x.fill();}
+  for(let i=0;i<120;i++){x.fillStyle='rgba(120,105,80,.5)';
+    x.fillRect(Math.random()*s,Math.random()*s,4+Math.random()*20,3+Math.random()*10);}
+  for(let i=0;i<2600;i++){x.strokeStyle=Math.random()<.5?'rgba(30,80,35,.6)':'rgba(170,220,140,.45)';
+    const px=Math.random()*s,py=Math.random()*s;x.beginPath();x.moveTo(px,py);x.lineTo(px+2,py-5);x.stroke();}},512,3);
+const woodTex=()=>makeTex((x,s)=>{x.fillStyle='#9a6a3f';x.fillRect(0,0,s,s);
+  for(let p=0;p<6;p++){x.fillStyle=p%2?'rgba(120,78,42,.55)':'rgba(190,140,90,.4)';
+    x.fillRect(0,p*s/6,s,s/6-3);}
+  for(let i=0;i<160;i++){x.strokeStyle=`rgba(80,50,25,${.25+Math.random()*.4})`;x.lineWidth=1;
+    const py=Math.random()*s;x.beginPath();x.moveTo(0,py);
+    x.bezierCurveTo(s*.3,py+4,s*.6,py-4,s,py+2);x.stroke();}},512,2);
+const leafTex=()=>makeTex((x,s)=>{x.fillStyle='#159947';x.fillRect(0,0,s,s);
+  for(let i=0;i<500;i++){x.strokeStyle=Math.random()<.5?'rgba(6,70,30,.65)':'rgba(150,240,160,.55)';
+    x.lineWidth=1.4;const px=Math.random()*s,py=Math.random()*s;
+    x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+14,py-6,px+30,py+2);x.stroke();}},256,2);
+
 function jetSki(colorHex){
   const g=new THREE.Group();
   const mat=new THREE.MeshPhysicalMaterial({color:colorHex,roughness:.18,metalness:.05,clearcoat:.9,clearcoatRoughness:.25});
   const dark=new THREE.MeshStandardMaterial({color:0x141c26,roughness:.45});
   const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35});
   const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);g.add(o);return o;};
-  // glossy hull like reference: blue top, black belly, pointed nose
-  add(new THREE.SphereGeometry(1,24,16),mat,0,.38,0,.92,.46,2.05);
-  add(new THREE.SphereGeometry(1,24,14),dark,0,.10,-.05,.86,.38,1.95);
-  add(new THREE.ConeGeometry(.68,1.5,20),mat,0,.44,2.05,1,.5,1,Math.PI/2);
-  add(new THREE.SphereGeometry(1,20,12),mat,0,.78,.95,.62,.42,1.05);            // front cowl
+  // hull from reference side silhouette (extruded profile with bevel)
+  const prof=new THREE.Shape();
+  prof.moveTo(-2.1,.55); prof.quadraticCurveTo(-2.25,.95,-1.5,1.02);
+  prof.quadraticCurveTo(-.4,1.10,.7,1.28); prof.quadraticCurveTo(1.9,1.42,2.55,.95);
+  prof.quadraticCurveTo(2.75,.72,2.3,.58); prof.lineTo(-1.9,.42);
+  prof.quadraticCurveTo(-2.15,.44,-2.1,.55);
+  const hullGeo=new THREE.ExtrudeGeometry(prof,{depth:1.25,bevelEnabled:true,bevelThickness:.34,bevelSize:.30,bevelSegments:4,steps:1});
+  hullGeo.rotateY(-Math.PI/2); hullGeo.translate(.62,0,0);
+  const hull=new THREE.Mesh(hullGeo,mat); hull.position.y=-.18; g.add(hull);
+  const bellyP=new THREE.Shape();
+  bellyP.moveTo(-2.05,.45); bellyP.lineTo(2.35,.58);
+  bellyP.quadraticCurveTo(2.5,.05,1.6,-.38); bellyP.quadraticCurveTo(0,-.62,-1.6,-.42);
+  bellyP.quadraticCurveTo(-2.1,-.25,-2.05,.45);
+  const bellyGeo=new THREE.ExtrudeGeometry(bellyP,{depth:1.15,bevelEnabled:true,bevelThickness:.30,bevelSize:.26,bevelSegments:4,steps:1});
+  bellyGeo.rotateY(-Math.PI/2); bellyGeo.translate(.57,0,0);
+  const belly=new THREE.Mesh(bellyGeo,dark); belly.position.y=-.10; g.add(belly);
+  add(new THREE.SphereGeometry(1,24,16),mat,0,.88,.95,.70,.50,1.12);            // front cowl
   add(new THREE.BoxGeometry(.95,.16,1.15),dark,0,.86,.72,1,1,1,-.28);          // cowl trim
   add(new THREE.SphereGeometry(1,18,12),dark,0,.78,-.85,.52,.30,1.05);         // seat
   add(new THREE.BoxGeometry(1.15,.10,.5),mat,0,.55,-1.95);                     // rear deck
-  [-1,1].forEach(s=>add(new THREE.BoxGeometry(.14,.22,2.6),white,s*.88,.42,-.1)); // side stripes
+  [-1,1].forEach(s=>add(new THREE.BoxGeometry(.10,.20,2.2),white,s*.99,.48,-.1)); // side stripes
   add(new THREE.CylinderGeometry(.07,.07,.5,8),dark,0,1.08,.62,1,1,1,.5);      // steering column
   add(new THREE.CylinderGeometry(.06,.06,1.15,10),dark,0,1.28,.48,1,1,1,0,0,Math.PI/2); // handlebar
   [-1,1].forEach(s=>add(new THREE.SphereGeometry(.11,10,8),dark,s*.58,1.28,.48));      // grips
@@ -53,9 +94,11 @@ function jetSki(colorHex){
   const skin=new THREE.MeshStandardMaterial({color:0xf6c79a,roughness:.65});
   add(new THREE.CapsuleGeometry(.36,.55,6,14),mat,0,1.42,-.42,1,1,1,.38);      // torso/vest
   add(new THREE.BoxGeometry(.62,.14,.5),dark,0,1.18,-.30,1,1,1,.38);           // vest belt
-  add(new THREE.SphereGeometry(.35,18,14),skin,0,2.05,-.18);                   // head
-  add(new THREE.SphereGeometry(.42,20,14,0,Math.PI*2,0,Math.PI*.66),mat,0,2.10,-.18); // helmet
-  [-.17,0,.17].forEach(x=>add(new THREE.BoxGeometry(.11,.07,.70),white,x,2.43,-.18,1,1,1,.12)); // helmet stripes
+  add(new THREE.SphereGeometry(.44,22,18),skin,0,2.12,-.18);                   // head
+  add(new THREE.SphereGeometry(.52,24,16,0,Math.PI*2,0,Math.PI*.68),mat,0,2.18,-.18); // helmet
+  add(new THREE.BoxGeometry(.30,.08,.55),white,0,2.62,-.02,1,1,1,.42); add(new THREE.BoxGeometry(.30,.08,.55),white,0,2.62,-.34,1,1,1,-.42); // wide helmet stripe
+  [-1,1].forEach(s=>add(new THREE.SphereGeometry(.07,10,8),dark,s*.17,2.16,.22)); // eyes
+  add(new THREE.TorusGeometry(.13,.035,6,12,Math.PI),dark,0,1.98,.24,1,1,1,0,0,Math.PI); // smile
   [-1,1].forEach(s=>{
     add(new THREE.CapsuleGeometry(.13,.52,4,10),skin,s*.44,1.48,.05,1,1,1,1.15,0,s*.30); // arm
     add(new THREE.CapsuleGeometry(.16,.45,4,10),dark,s*.48,.92,-.55,1,1,1,1.25);          // leg
@@ -92,7 +135,7 @@ function buildTrack(level,map){
   curveLen=curve.getLength();
   // water
   const wgeo=new THREE.PlaneGeometry(900,L+500,56,80);
-  water=new THREE.Mesh(wgeo,new THREE.MeshStandardMaterial({color:map.water,map:waterTex(),bumpMap:waterTex(),bumpScale:1.4,roughness:.12,metalness:.08,transparent:true,opacity:.97,flatShading:true}));
+  const _wt=waterTex(); water=new THREE.Mesh(wgeo,new THREE.MeshPhysicalMaterial({color:map.water,map:_wt,bumpMap:_wt,bumpScale:2.2,roughness:.08,metalness:.05,clearcoat:.7,clearcoatRoughness:.18,transparent:true,opacity:.97,flatShading:true}));
   water.rotation.x=-Math.PI/2; water.position.set(0,0,-L/2); water.receiveShadow=true; scene.add(water);
   water.userData.base=wgeo.attributes.position.array.slice();
 
@@ -124,12 +167,12 @@ function buildTrack(level,map){
   // islands + realistic palms (instanced trunks, fronds, coconuts) + clouds
   const _st=sandTex(); const islMat=new THREE.MeshStandardMaterial({map:_st,bumpMap:_st,bumpScale:.6,roughness:1});
   const _gt=grassTex(); const grassMat=new THREE.MeshStandardMaterial({map:_gt,bumpMap:_gt,bumpScale:.8,roughness:1});
-  const rockMat=new THREE.MeshStandardMaterial({color:0x8d99a6,roughness:1,flatShading:true});
+  const _rt=rockTex(); const rockMat=new THREE.MeshStandardMaterial({map:_rt,bumpMap:_rt,bumpScale:1.6,roughness:.95,flatShading:true});
   const trunkG=new THREE.CylinderGeometry(.16,.30,5.2,7);
-  const frondG=new THREE.ConeGeometry(.55,4.6,5); frondG.translate(0,2.3,0); frondG.scale(1,1,.22);
+  const frondG=new THREE.SphereGeometry(1,10,6); frondG.scale(.55,2.6,.16); frondG.translate(0,2.3,0);
   const nP=80, F=8;
   const trunks=new THREE.InstancedMesh(trunkG,new THREE.MeshStandardMaterial({color:0x8a5a33,roughness:1}),nP);
-  const fronds=new THREE.InstancedMesh(frondG,new THREE.MeshStandardMaterial({color:0x159947,roughness:.9,flatShading:true,side:THREE.DoubleSide}),nP*F);
+  const fronds=new THREE.InstancedMesh(frondG,new THREE.MeshStandardMaterial({map:leafTex(),roughness:.85,flatShading:true,side:THREE.DoubleSide}),nP*F);
   const nuts=new THREE.InstancedMesh(new THREE.SphereGeometry(.24,8,6),new THREE.MeshStandardMaterial({color:0x6b4423}),nP*3);
   const clouds=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9}),90);
   let pi=0,fi=0,ni=0,ci=0;
@@ -190,9 +233,9 @@ function buildTrack(level,map){
       dummy.scale.setScalar(1); dummy.updateMatrix(); flower.setMatrixAt(fl,dummy.matrix); }
   }
   bush.count=bi; flower.count=fl; scene.add(bush,flower);
-  const mMat=new THREE.MeshStandardMaterial({color:0x5b8a72,roughness:1,flatShading:true});
+  const _mt=cliffTex(); const mMat=new THREE.MeshStandardMaterial({map:_mt,bumpMap:_mt,bumpScale:2,roughness:1});
   for(let i=0;i<10;i++){ const t=i/10; curve.getPointAt(t,V);
-    [-1,1].forEach(s=>{ const m=new THREE.Mesh(new THREE.ConeGeometry(55+Math.random()*40,42+Math.random()*30,7),mMat);
+    [-1,1].forEach(s=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(55+Math.random()*40,20,14),mMat); m.scale.y=.42+Math.random()*.18;
       m.position.set(V.x+s*(190+Math.random()*90),8,V.z+(Math.random()-.5)*120); scene.add(m); }); }
   // lighthouse on a mid island
   { curve.getPointAt(.5,V); curve.getTangentAt(.5,T); N.set(-T.z,0,T.x);
@@ -290,6 +333,52 @@ function buildTrack(level,map){
     const ramp=new THREE.Mesh(new THREE.BoxGeometry(7,.5,9),new THREE.MeshStandardMaterial({color:0xffa726,roughness:.6}));
     ramp.position.set(V.x,.8,V.z); ramp.rotation.y=Math.atan2(T.x,T.z); ramp.rotation.x=-.32; scene.add(ramp);
   });
+  // --- reference style: big chevron arch gates, cliff channel, pier bridge, wedge ramps ---
+  const chevTex=makeTex((x,s)=>{ x.fillStyle='#ffffff'; x.fillRect(0,0,s,s);
+    x.fillStyle='#111111'; for(let i=-2;i<6;i++){ x.beginPath();
+      x.moveTo(i*64,s); x.lineTo(i*64+64,0); x.lineTo(i*64+128,0); x.lineTo(i*64+64,s); x.fill(); } },256,4);
+  const gateCols=[0xffd400,0xe63946,0x2e7de6,0x2ecc71];
+  [.10,.32,.55,.78].forEach((t,idx)=>{
+    curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
+    const grp=new THREE.Group(); grp.userData.t=t;
+    const mat=new THREE.MeshStandardMaterial({color:gateCols[idx],emissive:gateCols[idx],emissiveIntensity:.45,roughness:.4});
+    [-1,1].forEach(s=>{ const post=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.1,11,12),mat);
+      post.position.set(V.x+N.x*11*s,5.5,V.z+N.z*11*s); post.castShadow=true; grp.add(post); });
+    const top=new THREE.Mesh(new THREE.BoxGeometry(24,2.6,1.6),
+      new THREE.MeshStandardMaterial({map:chevTex,roughness:.5}));
+    top.position.set(V.x,11.4,V.z); top.rotation.y=Math.atan2(T.x,T.z)+Math.PI/2; grp.add(top);
+    const band=new THREE.Mesh(new THREE.BoxGeometry(24,.9,1.7),mat);
+    band.position.set(V.x,9.6,V.z); band.rotation.y=top.rotation.y; grp.add(band);
+    scene.add(grp); scenery.push(grp);
+  });
+  // narrow cliff channel section (width rhythm): mossy rocks close both sides
+  const _ct=cliffTex(); const cliffMat=new THREE.MeshStandardMaterial({map:_ct,bumpMap:_ct,bumpScale:1.8,roughness:1,flatShading:true});
+  for(let i=0;i<16;i++){ const t=.16+i*.012;
+    curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
+    [-1,1].forEach(s=>{ const c=new THREE.Mesh(new THREE.DodecahedronGeometry(4.5+Math.random()*3,0),cliffMat);
+      c.position.set(V.x+N.x*(16+Math.random()*4)*s,2.2,V.z+N.z*(16+Math.random()*4)*s);
+      c.scale.y=1.5+Math.random(); c.castShadow=true; c.userData.t=t; scene.add(c); scenery.push(c); });
+  }
+  // wooden pier bridge over the track, pillars in water as obstacles
+  { const t=.42; curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
+    const grp=new THREE.Group(); grp.userData.t=t;
+    const _wd=woodTex(); const wood=new THREE.MeshStandardMaterial({map:_wd,bumpMap:_wd,bumpScale:.7,roughness:.9});
+    const deck=new THREE.Mesh(new THREE.BoxGeometry(46,1,7),wood);
+    deck.position.set(V.x,8.5,V.z); deck.rotation.y=Math.atan2(T.x,T.z)+Math.PI/2; grp.add(deck);
+    [-14,-5,5,14].forEach(off=>{ const pil=new THREE.Mesh(new THREE.CylinderGeometry(.8,.9,9,10),wood);
+      pil.position.set(V.x+N.x*off,4,V.z+N.z*off); pil.castShadow=true; grp.add(pil); });
+    scene.add(grp); scenery.push(grp);
+    obstacles.push({t,lat:-5,hit:false},{t,lat:5,hit:false});
+  }
+  // floating chevron wedge ramps beside the safe line (optional stunt)
+  [.28,.66].forEach(t=>{
+    curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
+    const shape=new THREE.Shape(); shape.moveTo(-5,0); shape.lineTo(5,0); shape.lineTo(5,2.6); shape.lineTo(-5,0);
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:6,bevelEnabled:false});
+    const ramp=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:chevTex,roughness:.6}));
+    ramp.position.set(V.x+N.x*6,0,V.z+N.z*6-3); ramp.rotation.y=Math.atan2(T.x,T.z)-Math.PI/2;
+    ramp.userData.t=t; scene.add(ramp); scenery.push(ramp);
+  });
 }
 
 function placeRacer(r){
@@ -312,18 +401,24 @@ function placeRacer(r){
 export function initRace(canvas,hudCb,finishCb){
   onHud=hudCb; onFinish=finishCb;
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15; renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   applyGraphics();
   camera=new THREE.PerspectiveCamera(62,1,.1,1400);
   window.addEventListener('resize',resize); resize();
   const kd=e=>{ const k=e.key.toLowerCase();
     if(k==='arrowleft'||k==='a')input.left=true; if(k==='arrowright'||k==='d')input.right=true;
-    if(k===' '){input.boost=true;e.preventDefault();}
+    if(k==='arrowup'||k==='w')input.gas=true; if(k==='arrowdown'||k==='s')input.brake=true;
+    if(k===' '||k==='f'){input.boost=true;e.preventDefault();}
+    if(k==='t')input.lookBack=true;
+    if(k==='c'&&!e.repeat)camMode=(camMode+1)%3;
+    if(k==='r'&&state&&state.running&&racers[0]){racers[0].lat=0;racers[0].speed=Math.min(racers[0].speed,8);}
     if((k==='escape'||k==='p')&&state&&state.running&&!state.finished) togglePause();
   };
   const ku=e=>{ const k=e.key.toLowerCase();
     if(k==='arrowleft'||k==='a')input.left=false; if(k==='arrowright'||k==='d')input.right=false;
-    if(k===' ')input.boost=false;
+    if(k==='arrowup'||k==='w')input.gas=false; if(k==='arrowdown'||k==='s')input.brake=false;
+    if(k===' '||k==='f')input.boost=false;
+    if(k==='t')input.lookBack=false;
   };
   window.addEventListener('keydown',kd); window.addEventListener('keyup',ku);
 }
@@ -349,10 +444,16 @@ export function startRace(level){
   scene=new THREE.Scene(); scene.background=new THREE.Color(map.sky);
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,20,12),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,
-    uniforms:{top:{value:new THREE.Color(map.sky)},bot:{value:new THREE.Color(0xeaf7ff)}},
+    uniforms:{top:{value:new THREE.Color(map.sky)},bot:{value:new THREE.Color(map.horizon||0xeaf7ff)}},
     vertexShader:'varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'uniform vec3 top; uniform vec3 bot; varying vec3 vP; void main(){float h=clamp(normalize(vP).y*1.6+.25,0.0,1.0); gl_FragColor=vec4(mix(bot,top,h),1.0);}'}));
   skyDome.position.z=-400; scene.add(skyDome);
+  const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(46,32),
+    new THREE.MeshBasicMaterial({color:map.sun,transparent:true,opacity:.95,fog:false}));
+  sunDisc.position.set(260,150,-760); scene.add(sunDisc);
+  const sunGlow=new THREE.Mesh(new THREE.CircleGeometry(95,32),
+    new THREE.MeshBasicMaterial({color:map.horizon||0xffe9c4,transparent:true,opacity:.35,fog:false}));
+  sunGlow.position.set(260,150,-765); scene.add(sunGlow);
   scene.fog=new THREE.Fog(map.fog,140,720);
   camera.fov=62; camera.updateProjectionMatrix();
   scene.add(new THREE.HemisphereLight(0xcfefff,0x1a5f7a,map.hemiI));
@@ -385,9 +486,11 @@ export function startRace(level){
 function updateCamera(snap=0){
   const p=racers[0]; if(!p)return;
   curve.getPointAt(Math.min(p.t,1),V); curve.getTangentAt(Math.min(p.t,1),T); N.set(-T.z,0,T.x);
-  V2.set(V.x+N.x*p.lat*.55-T.x*12.5,6.2,V.z+N.z*p.lat*.55-T.z*12.5);
+  const dist=[12.5,20,8][camMode], hgt=[6.2,10,4.2][camMode];
+  const back=input.lookBack?-1:1;
+  V2.set(V.x+N.x*p.lat*.55-T.x*dist*back,hgt,V.z+N.z*p.lat*.55-T.z*dist*back);
   if(snap)camera.position.copy(V2); else camera.position.lerp(V2,.09);
-  camera.lookAt(V.x+N.x*p.lat+T.x*26,2.2,V.z+N.z*p.lat+T.z*26);
+  camera.lookAt(V.x+N.x*p.lat+T.x*26*back,2.2,V.z+N.z*p.lat+T.z*26*back);
   if(state&&state.sun){ state.sun.position.set(p.obj.position.x+80,140,p.obj.position.z+60);
     state.sun.target.position.copy(p.obj.position); }
 }
@@ -454,12 +557,15 @@ function loop(){
   const boosting=input.boost&&state.boost>0;
   if(boosting){state.boost=Math.max(0,state.boost-dt*.38); if(Math.random()<dt*2)sfx.boost();}
   else state.boost=Math.min(1,state.boost+dt*.045);
-  const target=baseSpeed*(boosting?1.42:1)*(p.slow>0?.45:1);
-  p.speed=THREE.MathUtils.lerp(p.speed,target,1-Math.exp(-dt*1.6));
+  const maxSpeed=baseSpeed*(boosting?1.42:1)*(p.slow>0?.45:1);
+  if(input.gas||boosting) p.speed+= (boosting?26:17)*dt;      // accelerate only when player presses gas
+  else if(input.brake) p.speed-=30*dt;                          // brake / slow down
+  else p.speed-=p.speed*.55*dt+1.2*dt;                          // water drag, board stops by itself
+  p.speed=THREE.MathUtils.clamp(p.speed,0,maxSpeed);
   if(p.slow>0)p.slow-=dt;
   const steer=(input.left?-1:0)+(input.right?1:0);
   const handling=13+up.handling*2.2;
-  p.lat=THREE.MathUtils.clamp(p.lat+steer*handling*dt,-9.5,9.5);
+  p.lat=THREE.MathUtils.clamp(p.lat+steer*handling*Math.min(1,p.speed/14)*dt,-9.5,9.5);
   p.lean=THREE.MathUtils.lerp(p.lean,-steer*.42,.15);
   p.t+=p.speed*dt/curveLen;
   if(p.jump>0)p.jump=Math.max(0,p.jump-dt*1.15);

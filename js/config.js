@@ -20,9 +20,9 @@ export const CONFIG = {
   upgradeCosts: [100,200,350,550,800], // per upgrade level 1..5
   levels: 12,
   maps: [
-    { id:'beach',  name:'Calm Beach',  sky:0x87ceeb, fog:0xbfeaff, water:0x0e9fd8, sun:0xffffff, sunI:2.6, hemiI:1.1 },
-    { id:'sunset', name:'Sunset Sea',  sky:0xffb37a, fog:0xffcf9e, water:0x1a7fb8, sun:0xffd9a0, sunI:2.2, hemiI:0.9 },
-    { id:'neon',   name:'Neon Harbor', sky:0x0b1035, fog:0x1a2456, water:0x0a3d66, sun:0x9fd8ff, sunI:1.4, hemiI:0.7 },
+    { id:'beach',  name:'Calm Beach',  sky:0x3fa9e0, fog:0xcfeeff, water:0x08a6c9, sun:0xfff2d9, sunI:2.8, hemiI:1.15, horizon:0xffe9c4 },
+    { id:'sunset', name:'Sunset Sea',  sky:0xff7e5f, fog:0xffc79e, water:0x0e7fa8, sun:0xffc98a, sunI:2.4, hemiI:0.95, horizon:0xffd9a8 },
+    { id:'neon',   name:'Neon Harbor', sky:0x0b1035, fog:0x1a2456, water:0x0a3d66, sun:0x9fd8ff, sunI:1.4, hemiI:0.7, horizon:0x2a3a7a },
   ],
   // difficulty per level (1..12): bot base speed factor, track length factor
   botSpeed: l => 0.86 + l*0.018,          // level 1 ~0.88, level 12 ~1.08 of player base
