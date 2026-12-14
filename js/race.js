@@ -66,27 +66,15 @@ function jetSki(colorHex){
   const dark=new THREE.MeshStandardMaterial({color:0x141c26,roughness:.45});
   const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35});
   const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);g.add(o);return o;};
-  // hull from reference side silhouette (extruded profile with bevel)
-  const prof=new THREE.Shape();
-  prof.moveTo(-2.1,.55); prof.quadraticCurveTo(-2.25,.95,-1.5,1.02);
-  prof.quadraticCurveTo(-.4,1.10,.7,1.28); prof.quadraticCurveTo(1.9,1.42,2.55,.95);
-  prof.quadraticCurveTo(2.75,.72,2.3,.58); prof.lineTo(-1.9,.42);
-  prof.quadraticCurveTo(-2.15,.44,-2.1,.55);
-  const hullGeo=new THREE.ExtrudeGeometry(prof,{depth:1.25,bevelEnabled:true,bevelThickness:.34,bevelSize:.30,bevelSegments:4,steps:1});
-  hullGeo.rotateY(-Math.PI/2); hullGeo.translate(.62,0,0);
-  const hull=new THREE.Mesh(hullGeo,mat); hull.position.y=-.18; g.add(hull);
-  const bellyP=new THREE.Shape();
-  bellyP.moveTo(-2.05,.45); bellyP.lineTo(2.35,.58);
-  bellyP.quadraticCurveTo(2.5,.05,1.6,-.38); bellyP.quadraticCurveTo(0,-.62,-1.6,-.42);
-  bellyP.quadraticCurveTo(-2.1,-.25,-2.05,.45);
-  const bellyGeo=new THREE.ExtrudeGeometry(bellyP,{depth:1.15,bevelEnabled:true,bevelThickness:.30,bevelSize:.26,bevelSegments:4,steps:1});
-  bellyGeo.rotateY(-Math.PI/2); bellyGeo.translate(.57,0,0);
-  const belly=new THREE.Mesh(bellyGeo,dark); belly.position.y=-.10; g.add(belly);
-  add(new THREE.SphereGeometry(1,24,16),mat,0,.88,.95,.70,.50,1.12);            // front cowl
+  // glossy hull like reference: blue top, black belly, pointed nose
+  add(new THREE.SphereGeometry(1,24,16),mat,0,.38,0,.92,.46,2.05);
+  add(new THREE.SphereGeometry(1,24,14),dark,0,.10,-.05,.86,.38,1.95);
+  add(new THREE.ConeGeometry(.68,1.5,20),mat,0,.44,2.05,1,.5,1,Math.PI/2);
+  add(new THREE.SphereGeometry(1,20,12),mat,0,.78,.95,.62,.42,1.05);            // front cowl
   add(new THREE.BoxGeometry(.95,.16,1.15),dark,0,.86,.72,1,1,1,-.28);          // cowl trim
   add(new THREE.SphereGeometry(1,18,12),dark,0,.78,-.85,.52,.30,1.05);         // seat
   add(new THREE.BoxGeometry(1.15,.10,.5),mat,0,.55,-1.95);                     // rear deck
-  [-1,1].forEach(s=>add(new THREE.BoxGeometry(.10,.20,2.2),white,s*.99,.48,-.1)); // side stripes
+  [-1,1].forEach(s=>add(new THREE.BoxGeometry(.14,.22,2.6),white,s*.88,.42,-.1)); // side stripes
   add(new THREE.CylinderGeometry(.07,.07,.5,8),dark,0,1.08,.62,1,1,1,.5);      // steering column
   add(new THREE.CylinderGeometry(.06,.06,1.15,10),dark,0,1.28,.48,1,1,1,0,0,Math.PI/2); // handlebar
   [-1,1].forEach(s=>add(new THREE.SphereGeometry(.11,10,8),dark,s*.58,1.28,.48));      // grips
@@ -94,11 +82,9 @@ function jetSki(colorHex){
   const skin=new THREE.MeshStandardMaterial({color:0xf6c79a,roughness:.65});
   add(new THREE.CapsuleGeometry(.36,.55,6,14),mat,0,1.42,-.42,1,1,1,.38);      // torso/vest
   add(new THREE.BoxGeometry(.62,.14,.5),dark,0,1.18,-.30,1,1,1,.38);           // vest belt
-  add(new THREE.SphereGeometry(.44,22,18),skin,0,2.12,-.18);                   // head
-  add(new THREE.SphereGeometry(.52,24,16,0,Math.PI*2,0,Math.PI*.68),mat,0,2.18,-.18); // helmet
-  add(new THREE.BoxGeometry(.30,.08,.55),white,0,2.62,-.02,1,1,1,.42); add(new THREE.BoxGeometry(.30,.08,.55),white,0,2.62,-.34,1,1,1,-.42); // wide helmet stripe
-  [-1,1].forEach(s=>add(new THREE.SphereGeometry(.07,10,8),dark,s*.17,2.16,.22)); // eyes
-  add(new THREE.TorusGeometry(.13,.035,6,12,Math.PI),dark,0,1.98,.24,1,1,1,0,0,Math.PI); // smile
+  add(new THREE.SphereGeometry(.35,18,14),skin,0,2.05,-.18);                   // head
+  add(new THREE.SphereGeometry(.42,20,14,0,Math.PI*2,0,Math.PI*.66),mat,0,2.10,-.18); // helmet
+  [-.17,0,.17].forEach(x=>add(new THREE.BoxGeometry(.11,.07,.70),white,x,2.43,-.18,1,1,1,.12)); // helmet stripes
   [-1,1].forEach(s=>{
     add(new THREE.CapsuleGeometry(.13,.52,4,10),skin,s*.44,1.48,.05,1,1,1,1.15,0,s*.30); // arm
     add(new THREE.CapsuleGeometry(.16,.45,4,10),dark,s*.48,.92,-.55,1,1,1,1.25);          // leg
