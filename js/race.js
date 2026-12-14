@@ -4,7 +4,7 @@ import { save } from './save.js';
 import { sfx, vibrate } from './audio.js';
 
 // Smooth 3D race: spline track, delta-time, shared geo/mat, instancing, capped pixel ratio.
-let renderer, scene, camera, curve, curveLen, raf=0, lastT=0;
+let renderer, scene, camera, curve, curveLen, raf=0, lastT=0; const jumps=[];
 let racers=[], coins=[], gates=[], obstacles=[], water, spray=[], scenery=[];
 let state=null, input={left:false,right:false,boost:false,gas:false,brake:false,lookBack:false};
 let camMode=0; // 0 chase, 1 far, 2 close
@@ -351,12 +351,6 @@ function buildTrack(level,map){
     rock.position.set(V.x+N.x*lat,.5,V.z+N.z*lat); rock.castShadow=true; rock.userData.t=t; scene.add(rock); scenery.push(rock);
     obstacles.push({t,lat,hit:false});
   }
-  // ramps
-  [.35,.6,.82].forEach(t=>{
-    curve.getPointAt(t,V); curve.getTangentAt(t,T);
-    const ramp=new THREE.Mesh(new THREE.BoxGeometry(7,.5,9),new THREE.MeshStandardMaterial({color:0xffa726,roughness:.6}));
-    ramp.position.set(V.x,.8,V.z); ramp.rotation.y=Math.atan2(T.x,T.z); ramp.rotation.x=-.32; scene.add(ramp);
-  });
   // --- reference style: big chevron arch gates, cliff channel, pier bridge, wedge ramps ---
   const chevTex=makeTex((x,s)=>{ x.fillStyle='#ffffff'; x.fillRect(0,0,s,s);
     x.fillStyle='#111111'; for(let i=-2;i<6;i++){ x.beginPath();
@@ -394,22 +388,55 @@ function buildTrack(level,map){
     scene.add(grp); scenery.push(grp);
     obstacles.push({t,lat:-5,hit:false},{t,lat:5,hit:false});
   }
-  // floating chevron wedge ramps beside the safe line (optional stunt)
-  [.28,.66].forEach(t=>{
-    curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
-    const shape=new THREE.Shape(); shape.moveTo(-5,0); shape.lineTo(5,0); shape.lineTo(5,2.6); shape.lineTo(-5,0);
-    const geo=new THREE.ExtrudeGeometry(shape,{depth:6,bevelEnabled:false});
-    const ramp=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:chevTex,roughness:.6}));
-    ramp.position.set(V.x+N.x*6,0,V.z+N.z*6-3); ramp.rotation.y=Math.atan2(T.x,T.z)-Math.PI/2;
-    ramp.userData.t=t; scene.add(ramp); scenery.push(ramp);
-  });
+  // --- Jump Buster ramps: hazard deck, neon edges, boost ring (left / middle / right) ---
+  jumps.length=0;
+  { const W=8,L=12,HL=6,H0=.35,H1=3.0;
+    const deckTex=makeTex((x,s)=>{ x.fillStyle='#14171d'; x.fillRect(0,0,s,s);
+      x.fillStyle='#ffd21f'; for(let i=0;i<4;i++)x.fillRect(0,i*64+4,s,18);
+      x.strokeStyle='#ffd21f'; x.lineWidth=16; x.lineJoin='miter';
+      for(let r2=0;r2<3;r2++)for(let c2=0;c2<2;c2++){ const cx2=64+c2*128,cy2=60+r2*80;
+        x.beginPath(); x.moveTo(cx2-42,cy2-22); x.lineTo(cx2,cy2+14); x.lineTo(cx2+42,cy2-22); x.stroke(); } },256,1);
+    const hazTex=makeTex((x,s)=>{ x.fillStyle='#ffd21f'; x.fillRect(0,0,s,s); x.fillStyle='#14171d';
+      for(let i=-3;i<4;i++){ x.beginPath(); x.moveTo(i*64,0); x.lineTo(i*64+32,0);
+        x.lineTo(i*64+160,s); x.lineTo(i*64+128,s); x.fill(); } },256,1);
+    const prof=new THREE.Shape(); prof.moveTo(-HL,-.5); prof.lineTo(HL,-.5); prof.lineTo(HL,H1); prof.lineTo(-HL,H0); prof.closePath();
+    const bodyGeo=new THREE.ExtrudeGeometry(prof,{depth:W,bevelEnabled:false});
+    bodyGeo.rotateY(-Math.PI/2); bodyGeo.translate(W/2,0,0);
+    const slopeLen=Math.hypot(L,H1-H0), slope=Math.atan2(H1-H0,L), midY=(H0+H1)/2;
+    const blackMat=new THREE.MeshStandardMaterial({color:0x14171d,roughness:.6,metalness:.2});
+    const deckMat=new THREE.MeshStandardMaterial({map:deckTex,roughness:.55,metalness:.1});
+    const sideMat=new THREE.MeshStandardMaterial({map:hazTex,roughness:.6,side:THREE.DoubleSide});
+    const neonMat=new THREE.MeshBasicMaterial({color:0x3de8ff});
+    const ringMat=new THREE.MeshStandardMaterial({color:0xff8a1f,emissive:0xff5a00,emissiveIntensity:.9,roughness:.4});
+    [[.22,-7],[.45,0],[.68,7],[.88,-7]].forEach(([t,lat])=>{
+      curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
+      const g=new THREE.Group(); g.position.set(V.x+N.x*lat,0,V.z+N.z*lat);
+      g.rotation.y=Math.atan2(T.x,T.z); g.userData.t=t;
+      const body=new THREE.Mesh(bodyGeo,blackMat); body.castShadow=true; g.add(body);
+      const deck=new THREE.Mesh(new THREE.PlaneGeometry(W,slopeLen),deckMat);
+      deck.rotation.x=-Math.PI/2-slope; deck.position.y=midY+.04; g.add(deck);
+      [-1,1].forEach(s=>{ const side=new THREE.Mesh(new THREE.ShapeGeometry(prof),sideMat);
+        side.rotation.y=-Math.PI/2; side.position.x=s*(W/2+.02); if(s>0)side.scale.x=-1; g.add(side);
+        const edge=new THREE.Mesh(new THREE.BoxGeometry(.16,.12,slopeLen),neonMat);
+        edge.position.set(s*(W/2-.08),midY+.1,0); edge.rotation.x=-slope; g.add(edge); });
+      const lip=new THREE.Mesh(new THREE.BoxGeometry(W,.14,.26),neonMat);
+      lip.position.set(0,H1+.06,HL-.05); g.add(lip);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(3.6,.26,12,40),ringMat);
+      ring.position.set(0,6.2,HL+8); ring.castShadow=true; g.add(ring);
+      const ringIn=new THREE.Mesh(new THREE.TorusGeometry(3.0,.09,8,40),new THREE.MeshBasicMaterial({color:0x5ff0ff}));
+      ringIn.position.copy(ring.position); g.add(ringIn); g.userData.ringIn=ringIn;
+      scene.add(g); scenery.push(g);
+      jumps.push({t,lat,halfW:W/2});
+    });
+  }
+
 }
 
 function placeRacer(r){
   const t=Math.min(r.t,1);
   curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
   const bob=Math.sin(state.time*6+r.phase)*.14;
-  const jump=r.jump>0?Math.sin((1-r.jump)*Math.PI)*3.2:0;
+  const jump=r.jump>0?Math.sin((1-r.jump)*Math.PI)*5.2:0;
   r.obj.position.set(V.x+N.x*r.lat,.25+bob+jump,V.z+N.z*r.lat);
   r.obj.rotation.y=Math.atan2(T.x,T.z);
   r.obj.rotation.z=THREE.MathUtils.lerp(r.obj.rotation.z,(r.lean||0),.12);
@@ -588,7 +615,7 @@ function loop(){
   p.t+=p.speed*dt/curveLen;
   if(p.jump>0)p.jump=Math.max(0,p.jump-dt*1.15);
   // ramps -> jump + boost
-  [.35,.6,.82].forEach(rt=>{ if(Math.abs(p.t-rt)<.0016&&p.jump===0){p.jump=1;state.boost=Math.min(1,state.boost+.25);sfx.splash();vibrate(30);} });
+  jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.35);state.gateMsg='JUMP BUSTER! +BOOST';sfx.splash();vibrate(40);} });
   // coins
   coins.forEach(c=>{
     if(!c.taken&&Math.abs(c.t-p.t)*curveLen<3.2&&Math.abs(c.lat-p.lat)<2.6){
@@ -622,7 +649,7 @@ function loop(){
     const wantLat=Math.sin(r.t*40+r.wob)*6.5;
     r.lat=THREE.MathUtils.lerp(r.lat,wantLat,dt*.8);
     r.lean=THREE.MathUtils.lerp(r.lean,THREE.MathUtils.clamp((wantLat-r.lat)*-.06,-.4,.4),.1);
-    [.35,.6,.82].forEach(rt=>{ if(Math.abs(r.t-rt)<.0016&&r.jump===0)r.jump=1; });
+    jumps.forEach(j=>{ if(Math.abs(r.t-j.t)<.0016&&Math.abs(r.lat-j.lat)<j.halfW&&r.jump===0)r.jump=1; });
     if(r.jump>0)r.jump=Math.max(0,r.jump-dt*1.15);
     if(r.t>=1&&!r.finished){r.finished=true;r.finishTime=state.time;}
   });
