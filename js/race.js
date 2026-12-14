@@ -128,7 +128,7 @@ function buildTrack(level,map){
   // lighter racing ribbon along the spline
   { const seg=140, posArr=[], idx=[];
     for(let i=0;i<=seg;i++){ const tt=i/seg; curve.getPointAt(tt,V); curve.getTangentAt(tt,T); N.set(-T.z,0,T.x);
-      posArr.push(V.x-N.x*11,.06,V.z-N.z*11, V.x+N.x*11,.06,V.z+N.z*11);
+      posArr.push(V.x-N.x*17,.06,V.z-N.z*17, V.x+N.x*17,.06,V.z+N.z*17);
       if(i<seg){ const a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); } }
     const rg=new THREE.BufferGeometry();
     rg.setAttribute('position',new THREE.Float32BufferAttribute(posArr,3)); rg.setIndex(idx); rg.computeVertexNormals();
@@ -144,7 +144,7 @@ function buildTrack(level,map){
   for(let i=0;i<nB;i++){
     const t=i/(nB-1); curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
     [-1,1].forEach((s,k)=>{
-      dummy.position.set(V.x+N.x*11*s,.55,V.z+N.z*11*s); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1);
+      dummy.position.set(V.x+N.x*17*s,.55,V.z+N.z*17*s); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1);
       dummy.updateMatrix(); buoys.setMatrixAt(i*2+k,dummy.matrix);
       dummy.position.y=.75; dummy.updateMatrix(); bands.setMatrixAt(i*2+k,dummy.matrix);
     });
@@ -178,7 +178,7 @@ function buildTrack(level,map){
   let pi=0,fi=0,ni=0,ci=0,watchN=0;
   for(let i=0;i<18;i++){
     const t=(i+Math.random()*.7)/18; curve.getPointAt(Math.min(t,1),V); curve.getTangentAt(Math.min(t,1),T); N.set(-T.z,0,T.x);
-    const side=i%2?1:-1, dist=27+Math.random()*30;
+    const side=i%2?1:-1, dist=40+Math.random()*32;
     const ix=V.x+N.x*dist*side, iz=V.z+N.z*dist*side, r=13+Math.random()*14;
     const grp=new THREE.Group(); grp.userData.t=Math.min(t,1);
     const isl=new THREE.Mesh(domeGeo,islMat);
@@ -299,14 +299,14 @@ function buildTrack(level,map){
   const gateMat=new THREE.MeshStandardMaterial({color:0xff7b1c,emissive:0x552200});
   [.22,.45,.68,.88].forEach((t,idx)=>{
     curve.getPointAt(t,V); curve.getTangentAt(t,T);
-    const arch=new THREE.Mesh(new THREE.TorusGeometry(10,.34,8,24,Math.PI),gateMat);
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(16,.4,8,28,Math.PI),gateMat);
     arch.position.set(V.x,0,V.z); arch.rotation.y=Math.atan2(T.x,T.z); arch.userData.t=t; scene.add(arch); scenery.push(arch);
     gates.push({t,passed:false,arch});
   });
   // start/finish arch
   [0.014,0.995].forEach((t,idx)=>{
     curve.getPointAt(t,V); curve.getTangentAt(t,T);
-    const arch=new THREE.Mesh(new THREE.TorusGeometry(10.5,.38,8,24,Math.PI),
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(16.5,.45,8,28,Math.PI),
       new THREE.MeshStandardMaterial({color:idx?0xf5b301:0x2ecc71,emissive:idx?0x553a00:0x0a4422}));
     arch.position.set(V.x,0,V.z); arch.rotation.y=Math.atan2(T.x,T.z); scene.add(arch);
   });
@@ -327,7 +327,7 @@ function buildTrack(level,map){
     for(let i=0;i<n;i++)for(let j=0;j<2;j++){ x.fillStyle=(i+j)%2?'#111':'#fff'; x.fillRect(i*q,j*s/2,q,s/2);} },256,1);
   checker.repeat.set(6,1);
   [[.009],[.993]].forEach(([t])=>{ curve.getPointAt(t,V); curve.getTangentAt(t,T);
-    const line=new THREE.Mesh(new THREE.PlaneGeometry(22,3.4),
+    const line=new THREE.Mesh(new THREE.PlaneGeometry(34,3.4),
       new THREE.MeshBasicMaterial({map:checker}));
     line.rotation.x=-Math.PI/2; line.rotateOnWorldAxis(new THREE.Vector3(0,1,0),Math.atan2(T.x,T.z)+Math.PI);
     line.position.set(V.x,.18,V.z); line.userData.t=t; scene.add(line); scenery.push(line); });
@@ -472,12 +472,6 @@ export function startRace(level){
     vertexShader:'varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'uniform vec3 top; uniform vec3 bot; varying vec3 vP; void main(){float h=clamp(normalize(vP).y*1.6+.25,0.0,1.0); gl_FragColor=vec4(mix(bot,top,h),1.0);}'}));
   skyDome.position.z=-400; scene.add(skyDome);
-  const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(46,32),
-    new THREE.MeshBasicMaterial({color:map.sun,transparent:true,opacity:.95,fog:false}));
-  sunDisc.position.set(260,150,-760); scene.add(sunDisc);
-  const sunGlow=new THREE.Mesh(new THREE.CircleGeometry(95,32),
-    new THREE.MeshBasicMaterial({color:map.horizon||0xffe9c4,transparent:true,opacity:.35,fog:false}));
-  sunGlow.position.set(260,150,-765); scene.add(sunGlow);
   scene.fog=new THREE.Fog(map.fog,140,720);
   camera.fov=62; camera.updateProjectionMatrix();
   scene.add(new THREE.HemisphereLight(0xcfefff,0x1a5f7a,map.hemiI));
@@ -589,7 +583,7 @@ function loop(){
   if(p.slow>0)p.slow-=dt;
   const steer=(input.left?-1:0)+(input.right?1:0);
   const handling=13+up.handling*2.2;
-  p.lat=THREE.MathUtils.clamp(p.lat+steer*handling*Math.min(1,p.speed/14)*dt,-9.5,9.5);
+  p.lat=THREE.MathUtils.clamp(p.lat+steer*handling*Math.min(1,p.speed/14)*dt,-15.5,15.5);
   p.lean=THREE.MathUtils.lerp(p.lean,-steer*.42,.15);
   p.t+=p.speed*dt/curveLen;
   if(p.jump>0)p.jump=Math.max(0,p.jump-dt*1.15);
@@ -604,7 +598,7 @@ function loop(){
   // gates
   gates.forEach(g=>{
     if(!g.passed&&p.t>=g.t){ g.passed=true;
-      if(Math.abs(p.lat)<9){state.boost=Math.min(1,state.boost+.22);state.gateMsg='GATE! +BOOST';}
+      if(Math.abs(p.lat)<15){state.boost=Math.min(1,state.boost+.22);state.gateMsg='GATE! +BOOST';}
       else{state.gateMsg='GATE MISSED';p.slow=.8;}
       state.gateMsgT=1.6;
     }
