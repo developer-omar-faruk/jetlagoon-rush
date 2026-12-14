@@ -428,3 +428,9 @@ input[type=range]{cursor:pointer}
 .load-bottom .loadbar2{width:100%;margin:0 auto}
 .load-bottom .tip2{color:#fff;text-shadow:0 2px 6px rgba(0,40,90,.8)}
 .menu-panel2 .btn2{font-size:2.65vmin;padding:1.7vmin 2.4vmin}.menu-panel2 .btn2.play{font-size:4.8vmin;padding:2.1vmin 2.6vmin}.menu-panel2 .btn2.small{font-size:3vmin;padding:1.4vmin .7vmin}.menu-panel2 .btn2.small span{font-size:1.7vmin}
+.racemap-panel2{background-image:var(--menu-panel-bg);background-size:100% 100%;border:none;outline:none;box-shadow:none;filter:drop-shadow(0 1.8vmin 2.2vmin rgba(0,40,90,.45));width:72%;top:53%;padding:8.6vmin 10vmin 10vmin;display:grid;grid-template-columns:1.5fr 1fr;column-gap:3vmin;row-gap:1.4vmin}
+.racemap-panel2 .title2{grid-column:1/-1;font-size:3.6vmin}
+.racemap-panel2 .racemap-img{grid-row:2/5;height:30vmin;width:100%;object-fit:cover;object-position:center}
+.racemap-panel2 .row2{font-size:2.7vmin;padding:.7vmin 0;flex-direction:column;align-items:flex-start;gap:.4vmin}
+.racemap-panel2 .row2 b{font-size:2.9vmin}
+.racemap-panel2 .btn2.big{grid-column:1/-1;width:72%;margin:0 auto;font-size:3.2vmin;padding:1.7vmin 3vmin}

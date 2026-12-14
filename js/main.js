@@ -97,12 +97,11 @@ function scrLevels(){
 function scrRaceMap(){
   const m=mapOf(selectedLevel);
   show(page('bg-sea.webp',`${topbar('levels')}
-   <div class="panel2 center2">
+   <div class="panel2 center2 racemap-panel2">
      ${title2(`LEVEL ${selectedLevel} — ${m.name.toUpperCase()}`)}
      <img class="racemap-img" src="${ASSETS['racemap.webp']}" alt="Race map">
      <div class="row2">🏁 DISTANCE<b>${(CONFIG.trackLength(selectedLevel)/1000).toFixed(1)} KM</b></div>
      <div class="row2">🪙 COINS ON TRACK<b>${CONFIG.trackCoins}</b></div>
-     <div class="row2">🏎️ RIVALS<b>7 BOTS</b></div>
      <button class="btn2 teal big" data-act="startRace">▶ START RACE</button>
    </div>`));
 }
