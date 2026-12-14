@@ -13,28 +13,50 @@ let coinMesh, onHud=null, onFinish=null;
 
 function jetSki(colorHex){
   const g=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:colorHex,roughness:.35,metalness:.1});
-  const dark=new THREE.MeshStandardMaterial({color:0x1b2430,roughness:.6});
-  const hull=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),mat); hull.position.y=.32; hull.scale.set(.85,.42,1.95); g.add(hull);
-  const belly=new THREE.Mesh(new THREE.SphereGeometry(1,18,10),dark); belly.position.y=.12; belly.scale.set(.8,.34,1.85); g.add(belly);
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(.78,1.5,4),mat); nose.rotation.x=-Math.PI/2; nose.rotation.y=Math.PI/4; nose.position.set(0,.42,2.15); nose.scale.y=1; g.add(nose);
-  const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.35,1.7),dark); seat.position.set(0,.72,-.55); g.add(seat);
-  const cowl=new THREE.Mesh(new THREE.BoxGeometry(1.05,.5,1.0),mat); cowl.position.set(0,.75,1.05); cowl.rotation.x=-.25; g.add(cowl);
-  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.1,8),dark); bar.rotation.z=Math.PI/2; bar.position.set(0,1.15,.75); g.add(bar);
-  // rider
-  const skin=new THREE.MeshStandardMaterial({color:0xf2c49b,roughness:.7});
-  const vest=new THREE.MeshStandardMaterial({color:colorHex,roughness:.6});
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.55,4,10),vest); torso.position.set(0,1.35,-.25); torso.rotation.x=.35; g.add(torso);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,14,12),skin); head.position.set(0,1.95,-.05); g.add(head);
-  const helmet=new THREE.Mesh(new THREE.SphereGeometry(.40,14,10,0,Math.PI*2,0,Math.PI*.62),mat); helmet.position.copy(head.position); helmet.position.y+=.05; g.add(helmet);
-  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.16,.1,.72),new THREE.MeshStandardMaterial({color:0xffffff})); stripe.position.set(0,2.32,-.05); g.add(stripe);
+  const mat=new THREE.MeshPhysicalMaterial({color:colorHex,roughness:.18,metalness:.05,clearcoat:.9,clearcoatRoughness:.25});
+  const dark=new THREE.MeshStandardMaterial({color:0x141c26,roughness:.45});
+  const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35});
+  const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);g.add(o);return o;};
+  // glossy hull like reference: blue top, black belly, pointed nose
+  add(new THREE.SphereGeometry(1,24,16),mat,0,.38,0,.92,.46,2.05);
+  add(new THREE.SphereGeometry(1,24,14),dark,0,.10,-.05,.86,.38,1.95);
+  add(new THREE.ConeGeometry(.68,1.5,20),mat,0,.44,2.05,1,.5,1,Math.PI/2);
+  add(new THREE.SphereGeometry(1,20,12),mat,0,.78,.95,.62,.42,1.05);            // front cowl
+  add(new THREE.BoxGeometry(.95,.16,1.15),dark,0,.86,.72,1,1,1,-.28);          // cowl trim
+  add(new THREE.SphereGeometry(1,18,12),dark,0,.78,-.85,.52,.30,1.05);         // seat
+  add(new THREE.BoxGeometry(1.15,.10,.5),mat,0,.55,-1.95);                     // rear deck
+  [-1,1].forEach(s=>add(new THREE.BoxGeometry(.14,.22,2.6),white,s*.88,.42,-.1)); // side stripes
+  add(new THREE.CylinderGeometry(.07,.07,.5,8),dark,0,1.08,.62,1,1,1,.5);      // steering column
+  add(new THREE.CylinderGeometry(.06,.06,1.15,10),dark,0,1.28,.48,1,1,1,0,0,Math.PI/2); // handlebar
+  [-1,1].forEach(s=>add(new THREE.SphereGeometry(.11,10,8),dark,s*.58,1.28,.48));      // grips
+  // rider: helmet with white stripes, vest, arms to bars
+  const skin=new THREE.MeshStandardMaterial({color:0xf6c79a,roughness:.65});
+  add(new THREE.CapsuleGeometry(.36,.55,6,14),mat,0,1.42,-.42,1,1,1,.38);      // torso/vest
+  add(new THREE.BoxGeometry(.62,.14,.5),dark,0,1.18,-.30,1,1,1,.38);           // vest belt
+  add(new THREE.SphereGeometry(.35,18,14),skin,0,2.05,-.18);                   // head
+  add(new THREE.SphereGeometry(.42,20,14,0,Math.PI*2,0,Math.PI*.66),mat,0,2.10,-.18); // helmet
+  [-.17,0,.17].forEach(x=>add(new THREE.BoxGeometry(.11,.07,.70),white,x,2.43,-.18,1,1,1,.12)); // helmet stripes
   [-1,1].forEach(s=>{
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.5,3,8),skin);
-    arm.position.set(s*.42,1.35,.35); arm.rotation.x=1.1; arm.rotation.z=s*.35; g.add(arm);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.15,.45,3,8),dark);
-    leg.position.set(s*.45,.85,-.35); leg.rotation.x=1.25; g.add(leg);
+    add(new THREE.CapsuleGeometry(.13,.52,4,10),skin,s*.44,1.48,.05,1,1,1,1.15,0,s*.30); // arm
+    add(new THREE.CapsuleGeometry(.16,.45,4,10),dark,s*.48,.92,-.55,1,1,1,1.25);          // leg
   });
-  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  // wake: foam V-trail behind + spray droplets (animated in placeRacer)
+  const wakeGeo=new THREE.BufferGeometry();
+  wakeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.7,0,-2.0, .7,0,-2.0, -2.6,0,-9.5, 2.6,0,-9.5],3));
+  wakeGeo.setIndex([0,1,2,1,3,2]); wakeGeo.computeVertexNormals();
+  const wake=new THREE.Mesh(wakeGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.30,side:THREE.DoubleSide,depthWrite:false}));
+  wake.position.y=-.18; g.add(wake);
+  const N=46, pos=new Float32Array(N*3), seed=new Float32Array(N);
+  for(let i=0;i<N;i++)seed[i]=Math.random();
+  const sprayGeo=new THREE.BufferGeometry();
+  sprayGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');
+  const gr=cx.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');
+  cx.fillStyle=gr;cx.fillRect(0,0,64,64);
+  const sprayPts=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xeaf7ff,size:.5,map:new THREE.CanvasTexture(cv),transparent:true,opacity:.95,depthWrite:false}));
+  g.add(sprayPts);
+  g.userData={wake,sprayPts,seed};
+  g.traverse(o=>{ if(o.isMesh&&o!==wake) o.castShadow=true; });
   return g;
 }
 
@@ -154,6 +176,12 @@ function placeRacer(r){
   r.obj.rotation.y=Math.atan2(T.x,T.z);
   r.obj.rotation.z=THREE.MathUtils.lerp(r.obj.rotation.z,(r.lean||0),.12);
   r.obj.rotation.x=r.jump>0?-.28:Math.sin(state.time*6+r.phase)*.04;
+  const u=r.obj.userData;
+  if(u&&u.sprayPts){ const pos=u.sprayPts.geometry.attributes.position, sp=Math.min(1.6,(r.speed||20)/26);
+    u.wake.scale.set(sp,1,sp); u.wake.material.opacity=.18+.16*sp;
+    for(let i=0;i<u.seed.length;i++){ const k=(state.time*1.7+u.seed[i])%1, side=i%2?1:-1;
+      pos.setXYZ(i, side*(.55+k*1.5), .05+Math.sin(k*Math.PI)*(.9+u.seed[i]) , -2.0-k*6.5*sp); }
+    pos.needsUpdate=true; }
 }
 
 export function initRace(canvas,hudCb,finishCb){
