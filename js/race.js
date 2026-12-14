@@ -256,33 +256,10 @@ function buildTrack(level,map){
       dummy.scale.setScalar(1); dummy.updateMatrix(); flower.setMatrixAt(fl,dummy.matrix); }
   }
   bush.count=bi; flower.count=fl; scene.add(bush,flower);
-  // distant hills: ridged fBm patches, vertex colors forest->grass->rock (from his code)
-  { const vh=(x,z)=>{ let s=0,a=1,f=1; for(let o=0;o<5;o++){ s+=a*(1-Math.abs(Math.sin(x*f*.9+Math.cos(z*f*1.1+o*1.7)*1.3+o))); a*=.5; f*=2.05; } return s; };
-    const _ht=grassTex(); _ht.repeat.set(40,12);
-    const hillMat=new THREE.MeshStandardMaterial({map:_ht,vertexColors:true,roughness:1});
-    const clamp2=(v,a,b)=>Math.min(b,Math.max(a,v));
-    for(let k=0;k<10;k++){ const t=k/10; curve.getPointAt(t,V);
-      [-1,1].forEach(s=>{
-        const pw=520+Math.random()*220,pd=240+Math.random()*90,hs=95+Math.random()*70,off=Math.random()*50;
-        const geo=new THREE.PlaneGeometry(pw,pd,80,36); geo.rotateX(-Math.PI/2);
-        const p=geo.attributes.position,cl=[];
-        for(let i=0;i<p.count;i++){ const x=p.getX(i),z=p.getZ(i),u=x/pw*2,v=z/pd*2;
-          const env=Math.pow(Math.max(0,1-u*u),.8)*Math.pow(Math.max(0,1-v*v),.9);
-          p.setY(i,Math.pow(vh(x*.0045+off,z*.0045+off*.7)/1.9,1.8)*env*hs-6); }
-        geo.computeVertexNormals();
-        const nrm=geo.attributes.normal;
-        for(let i=0;i<p.count;i++){ const tt=clamp2((p.getY(i)+6)/hs,0,1),steep=1-nrm.getY(i);
-          const n=.85+.3*Math.sin(p.getX(i)*.31)*Math.cos(p.getZ(i)*.27);
-          const c=new THREE.Color(0x14532d).lerp(new THREE.Color(0x2e7d32),clamp2(tt*1.6,0,1))
-            .lerp(new THREE.Color(0x5d5346).lerp(new THREE.Color(0x8a7f6d),tt),
-              clamp2((steep-.18)*4+(tt-.7)*2,0,1)).multiplyScalar(n);
-          cl.push(c.r,c.g,c.b); }
-        geo.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));
-        const m=new THREE.Mesh(geo,hillMat);
-        m.position.set(V.x+s*(300+Math.random()*80),0,V.z+(Math.random()-.5)*140);
-        m.rotation.y=Math.random()*.8; scene.add(m);
-      }); }
-  }
+  const _mt=cliffTex(); const mMat=new THREE.MeshStandardMaterial({map:_mt,bumpMap:_mt,bumpScale:2,roughness:1});
+  for(let i=0;i<10;i++){ const t=i/10; curve.getPointAt(t,V);
+    [-1,1].forEach(s=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(55+Math.random()*40,20,14),mMat); m.scale.y=.42+Math.random()*.18;
+      m.position.set(V.x+s*(190+Math.random()*90),8,V.z+(Math.random()-.5)*120); scene.add(m); }); }
   // lighthouse on a mid island
   { curve.getPointAt(.5,V); curve.getTangentAt(.5,T); N.set(-T.z,0,T.x);
     const lx=V.x+N.x*34, lz=V.z+N.z*34, lh=new THREE.Group();
