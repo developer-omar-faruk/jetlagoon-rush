@@ -244,11 +244,11 @@ input[type=range]{cursor:pointer}
 /* ===== Website-style UI: image background + CSS buttons/panels/cards ===== */
 .page{position:fixed;inset:0;background-size:cover;background-position:center;overflow:hidden;
  font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;color:#fff}
-.topbar2{position:absolute;top:2.2%;left:2%;right:2%;display:flex;justify-content:space-between;
+.topbar2{position:absolute;top:3.4%;left:3.5%;right:3.5%;display:flex;justify-content:space-between;
  align-items:flex-start;z-index:20}
 .top-right{display:flex;gap:1.6vmin}
 .pill2{display:flex;align-items:center;gap:1.2vmin;background:linear-gradient(180deg,#0d3f7d,#082c5c);
- border:.5vmin solid #f5b301;border-radius:2.4vmin;padding:.9vmin 2.2vmin .9vmin 1.2vmin;
+ border:.5vmin solid #f5b301;border-radius:2.4vmin;padding:1.2vmin 2.8vmin 1.2vmin 1.6vmin;
  box-shadow:0 .8vmin 0 rgba(0,0,0,.35),0 1.4vmin 2.6vmin rgba(0,30,80,.45),inset 0 .45vmin 0 rgba(255,255,255,.3)}
 .pill2.cyan{border-color:#4fc3f7}
 .pill-ic{font-size:4.2vmin;filter:drop-shadow(0 .4vmin .6vmin rgba(0,0,0,.4))}
@@ -293,7 +293,7 @@ input[type=range]{cursor:pointer}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2vmin}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2vmin}
 .menu-info{text-align:center;font-size:2.4vmin;font-weight:900;color:#bfe9ff}
-.fs-btn{position:absolute;left:2%;bottom:3%;z-index:10;font-size:2.2vmin;padding:1.2vmin 2.2vmin}
+.fs-btn{position:absolute;left:3.5%;bottom:4.5%;z-index:10;font-size:2.2vmin;padding:1.5vmin 2.8vmin}
 .load-box{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vmin}
 .load-rider{width:52vmin;border-radius:3vmin;box-shadow:0 1.8vmin 3.6vmin rgba(0,25,70,.5)}
 .loadbar2{position:relative;width:56%;height:5.4vmin;background:rgba(4,32,74,.9);
