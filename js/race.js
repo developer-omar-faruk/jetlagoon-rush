@@ -154,8 +154,14 @@ function buildTrack(level,map){
   const _st=sandTex(); const islMat=new THREE.MeshStandardMaterial({map:_st,bumpMap:_st,bumpScale:.6,roughness:1});
   const _gt=grassTex(); const grassMat=new THREE.MeshStandardMaterial({map:_gt,bumpMap:_gt,bumpScale:.8,roughness:1});
   const _rt=rockTex(); const rockMat=new THREE.MeshStandardMaterial({map:_rt,bumpMap:_rt,bumpScale:1.6,roughness:.95,flatShading:true});
-  const trunkG=new THREE.CylinderGeometry(.16,.30,5.2,7);
-  const frondG=new THREE.SphereGeometry(1,10,6); frondG.scale(.55,2.6,.16); frondG.translate(0,2.3,0);
+  const trunkG=new THREE.CylinderGeometry(.16,.34,5.2,7,8,true); trunkG.translate(0,2.6,0);
+  { const tp=trunkG.attributes.position; for(let i=0;i<tp.count;i++){ const y=tp.getY(i); tp.setX(i,tp.getX(i)+.16*y*y/5.2); } trunkG.computeVertexNormals(); }
+  const frondG=(()=>{ const segs=7,L=3.4,pos=[],idx=[];
+    for(let i=0;i<=segs;i++){ const u=i/segs,x=u*L,y=1.1*u-2.2*u*u,w=.05+.55*Math.pow(Math.sin(Math.min(u,.999)*Math.PI),.7);
+      pos.push(x,y-.12*w,-w, x,y+.06,0, x,y-.12*w,w); }
+    for(let i=0;i<segs;i++){ const a=i*3,b=a+3; idx.push(a,b,a+1, a+1,b,b+1, a+1,b+1,a+2, a+2,b+1,b+2); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setIndex(idx); g.computeVertexNormals(); return g; })();
   const nP=80, F=8;
   const trunks=new THREE.InstancedMesh(trunkG,new THREE.MeshStandardMaterial({color:0x8a5a33,roughness:1}),nP);
   const fronds=new THREE.InstancedMesh(frondG,new THREE.MeshStandardMaterial({map:leafTex(),roughness:.85,flatShading:true,side:THREE.DoubleSide}),nP*F);
@@ -180,12 +186,12 @@ function buildTrack(level,map){
     for(let j=0;j<palms&&pi<nP;j++,pi++){
       const px=ix+(Math.random()-.5)*r*.95, pz=iz+(Math.random()-.5)*r*.95;
       const sc=1.35+Math.random()*.75, lean=(Math.random()-.5)*.38, leanZ=(Math.random()-.5)*.38;
-      dummy.position.set(px,2.6+2.6*sc,pz); dummy.rotation.set(lean,Math.random()*3,leanZ); dummy.scale.setScalar(sc);
+      dummy.position.set(px,2.6,pz); dummy.rotation.set(lean,Math.random()*3,leanZ); dummy.scale.setScalar(sc);
       dummy.updateMatrix(); trunks.setMatrixAt(pi,dummy.matrix);
-      const tx=px+Math.sin(leanZ)*-5.0*sc, tz=pz+Math.sin(lean)*5.0*sc, ty=2.6+5.15*sc;
+      const tx=px+.83*sc, tz=pz, ty=2.6+5.2*sc;
       for(let k=0;k<F;k++,fi++){
         dummy.position.set(tx,ty,tz);
-        dummy.rotation.set(0,0,0); dummy.rotateY(k/F*Math.PI*2+Math.random()*.3); dummy.rotateX(1.15+Math.random()*.35);
+        dummy.rotation.set(0,0,0); dummy.rotateY(-k/F*Math.PI*2+Math.random()*.3); dummy.rotateZ(-.12+Math.random()*.3);
         dummy.scale.set(sc,sc,sc); dummy.updateMatrix(); fronds.setMatrixAt(fi,dummy.matrix);
       }
       for(let k=0;k<3;k++,ni++){
@@ -275,13 +281,14 @@ function buildTrack(level,map){
   });
 
   // direction arrows on the water showing which way to go
-  { const arrowG=new THREE.ConeGeometry(1.7,4.4,3); arrowG.rotateX(Math.PI/2); arrowG.scale(1,.18,1);
+  { const ash=new THREE.Shape(); ash.moveTo(0,2.0); ash.lineTo(1.8,-.6); ash.lineTo(.9,-.6); ash.lineTo(0,.7); ash.lineTo(-.9,-.6); ash.lineTo(-1.8,-.6); ash.lineTo(0,2.0);
+    const arrowG=new THREE.ExtrudeGeometry(ash,{depth:.22,bevelEnabled:false}); arrowG.rotateX(Math.PI/2); arrowG.translate(0,.22,-.7);
     const nA=Math.floor(curveLen/46);
     const arrows=new THREE.InstancedMesh(arrowG,
-      new THREE.MeshBasicMaterial({color:0xffd93b,transparent:true,opacity:.85}),nA);
+      new THREE.MeshStandardMaterial({color:0xffd21f,emissive:0x8a6400,emissiveIntensity:.8,roughness:.35,transparent:true,opacity:.95}),nA);
     for(let i=0;i<nA;i++){ const t=.03+(i/nA)*.94;
       curve.getPointAt(t,V); curve.getTangentAt(t,T);
-      dummy.position.set(V.x,.22,V.z); dummy.rotation.set(0,Math.atan2(T.x,T.z),0);
+      dummy.position.set(V.x,.30,V.z); dummy.rotation.set(0,Math.atan2(T.x,T.z),0);
       dummy.scale.setScalar(1); dummy.updateMatrix(); arrows.setMatrixAt(i,dummy.matrix); }
     scene.add(arrows); }
   // checkered start line + finish line
