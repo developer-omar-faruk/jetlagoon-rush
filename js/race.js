@@ -605,51 +605,319 @@ function buildTrack(level,map){
 
 
 function jetSki(colorHex){
-  const g=new THREE.Group();
-  const mat=new THREE.MeshPhysicalMaterial({color:colorHex,roughness:.18,metalness:.05,clearcoat:.9,clearcoatRoughness:.25});
-  const dark=new THREE.MeshStandardMaterial({color:0x141c26,roughness:.45});
-  const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.35});
-  const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);g.add(o);return o;};
-  // glossy hull like reference: blue top, black belly, pointed nose
-  add(new THREE.SphereGeometry(1,24,16),mat,0,.38,0,.92,.46,2.05);
-  add(new THREE.SphereGeometry(1,24,14),dark,0,.10,-.05,.86,.38,1.95);
-  add(new THREE.ConeGeometry(.68,1.5,20),mat,0,.44,2.05,1,.5,1,Math.PI/2);
-  add(new THREE.SphereGeometry(1,20,12),mat,0,.78,.95,.62,.42,1.05);            // front cowl
-  add(new THREE.BoxGeometry(.95,.16,1.15),dark,0,.86,.72,1,1,1,-.28);          // cowl trim
-  add(new THREE.SphereGeometry(1,18,12),dark,0,.78,-.85,.52,.30,1.05);         // seat
-  add(new THREE.BoxGeometry(1.15,.10,.5),mat,0,.55,-1.95);                     // rear deck
-  [-1,1].forEach(s=>add(new THREE.BoxGeometry(.14,.22,2.6),white,s*.88,.42,-.1)); // side stripes
-  add(new THREE.CylinderGeometry(.07,.07,.5,8),dark,0,1.08,.62,1,1,1,.5);      // steering column
-  add(new THREE.CylinderGeometry(.06,.06,1.15,10),dark,0,1.28,.48,1,1,1,0,0,Math.PI/2); // handlebar
-  [-1,1].forEach(s=>add(new THREE.SphereGeometry(.11,10,8),dark,s*.58,1.28,.48));      // grips
-  // rider: helmet with white stripes, vest, arms to bars
-  const skin=new THREE.MeshStandardMaterial({color:0xf6c79a,roughness:.65});
-  add(new THREE.CapsuleGeometry(.36,.55,6,14),mat,0,1.42,-.42,1,1,1,.38);      // torso/vest
-  add(new THREE.BoxGeometry(.62,.14,.5),dark,0,1.18,-.30,1,1,1,.38);           // vest belt
-  add(new THREE.SphereGeometry(.35,18,14),skin,0,2.05,-.18);                   // head
-  add(new THREE.SphereGeometry(.42,20,14,0,Math.PI*2,0,Math.PI*.66),mat,0,2.10,-.18); // helmet
-  [-.17,0,.17].forEach(x=>add(new THREE.BoxGeometry(.11,.07,.70),white,x,2.43,-.18,1,1,1,.12)); // helmet stripes
+  const T=THREE, g=new T.Group();
+  g.scale.setScalar(1.5);   // whole boat is 1.5x bigger (wake and spray scale with it)
+  const C=jetSki._c||(jetSki._c={});
+  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+  const tex=(c,rep,lin)=>{const t=new T.CanvasTexture(c);if(!lin)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;};
+  const clamp01=v=>Math.min(1,Math.max(0,v));
+  const ss=(a,b,x)=>{x=clamp01((x-a)/(b-a));return x*x*(3-2*x);};
+  const R=(s=>()=>{s=(s*16807)%2147483647;return s/2147483647;})(20260);
+
+  // ---------- colour helpers ----------
+  const base=new T.Color(colorHex), WH=new T.Color(0xffffff), BK=new T.Color(0x000000);
+  const hx=c=>'#'+c.getHexString();
+  const sh=k=>hx(k>=0?base.clone().lerp(WH,k):base.clone().lerp(BK,-k));
+  const c0=sh(0), cL=sh(.32), cLL=sh(.62), cD=sh(-.4), cDD=sh(-.68);
+  const bh=base.getHex(), BR=(bh>>16)&255, BG=(bh>>8)&255, BB=bh&255;
+
+  // ---------- shared, colour-independent resources (built once) ----------
+  if(!C.sh){
+    const S={};
+    // procedural sky cube map: gives the clearcoat something to reflect
+    {const N=128,faces=[];
+     const side=sun=>{const c=mk(N,N),x=c.getContext('2d');
+       const gr=x.createLinearGradient(0,0,0,N);
+       gr.addColorStop(0,'#2f6fb4');gr.addColorStop(.42,'#8fc0e6');gr.addColorStop(.5,'#d9eefb');gr.addColorStop(.52,'#4f9bcb');gr.addColorStop(.75,'#14598f');gr.addColorStop(1,'#08365c');
+       x.fillStyle=gr;x.fillRect(0,0,N,N);
+       x.fillStyle='rgba(255,255,255,.4)';
+       for(let i=0;i<6;i++){x.beginPath();x.ellipse(R()*N,N*(.1+R()*.25),14+R()*22,4+R()*5,0,0,6.3);x.fill();}
+       if(sun){const g2=x.createRadialGradient(sun[0]*N,sun[1]*N,1,sun[0]*N,sun[1]*N,N*.28);
+         g2.addColorStop(0,'rgba(255,255,240,1)');g2.addColorStop(.3,'rgba(255,248,215,.6)');g2.addColorStop(1,'rgba(255,248,215,0)');
+         x.fillStyle=g2;x.fillRect(0,0,N,N);}
+       return c;};
+     const top=mk(N,N),tx=top.getContext('2d'),tg=tx.createRadialGradient(N/2,N/2,4,N/2,N/2,N*.75);
+     tg.addColorStop(0,'#5a9fdc');tg.addColorStop(1,'#2a6cb4');tx.fillStyle=tg;tx.fillRect(0,0,N,N);
+     tx.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<7;i++){tx.beginPath();tx.ellipse(R()*N,R()*N,10+R()*20,4+R()*6,R()*3,0,6.3);tx.fill();}
+     const bot=mk(N,N),bx=bot.getContext('2d'),bg=bx.createRadialGradient(N/2,N/2,4,N/2,N/2,N*.75);
+     bg.addColorStop(0,'#1d78b4');bg.addColorStop(1,'#0a4170');bx.fillStyle=bg;bx.fillRect(0,0,N,N);
+     faces.push(side([.62,.3]),side(),top,bot,side([.3,.28]),side());
+     const e=new T.CubeTexture(faces);e.colorSpace=T.SRGBColorSpace;e.needsUpdate=true;S.env=e;}
+
+    // black hull bottom: plastic with strakes, scuffs and a lighter spray rail
+    {const W=256,H=512,c=mk(W,H),x=c.getContext('2d');
+     const gr=x.createLinearGradient(0,0,W,0);
+     gr.addColorStop(0,'#2a3340');gr.addColorStop(.12,'#171d26');gr.addColorStop(.5,'#0c1117');gr.addColorStop(.88,'#171d26');gr.addColorStop(1,'#2a3340');
+     x.fillStyle=gr;x.fillRect(0,0,W,H);
+     x.fillStyle='rgba(120,140,165,.30)';x.fillRect(W*.494,0,W*.012,H);
+     x.fillStyle='rgba(120,140,165,.16)';[.2,.8,.34,.66].forEach(u=>x.fillRect(W*u-1,H*.1,2,H*.75));
+     x.fillStyle='rgba(150,175,200,.16)';x.fillRect(0,0,W*.05,H);x.fillRect(W*.95,0,W*.05,H);
+     x.strokeStyle='rgba(185,205,225,.07)';x.lineWidth=1;
+     for(let i=0;i<110;i++){const px=R()*W,py=R()*H;x.beginPath();x.moveTo(px,py);x.lineTo(px+(R()-.5)*6,py+16+R()*70);x.stroke();}
+     for(let i=0;i<2600;i++){x.fillStyle='rgba(255,255,255,'+(.02+R()*.05)+')';x.fillRect(R()*W,R()*H,1.4,1.4);}
+     S.belly=tex(c);}
+
+    // quilted seat leather (also used as bump map)
+    {const N=256,c=mk(N,N),x=c.getContext('2d');
+     x.fillStyle='#171b22';x.fillRect(0,0,N,N);
+     x.lineWidth=4;x.strokeStyle='#06080b';
+     for(let k=-N;k<=2*N;k+=64){x.beginPath();x.moveTo(k,0);x.lineTo(k+N,N);x.stroke();x.beginPath();x.moveTo(k,N);x.lineTo(k+N,0);x.stroke();}
+     x.lineWidth=1.2;x.strokeStyle='rgba(165,180,200,.5)';
+     for(let k=-N;k<=2*N;k+=64){x.beginPath();x.moveTo(k+3,0);x.lineTo(k+N+3,N);x.stroke();x.beginPath();x.moveTo(k+3,N);x.lineTo(k+N+3,0);x.stroke();}
+     for(let i=0;i<2400;i++){x.fillStyle='rgba(255,255,255,'+(.015+R()*.04)+')';x.fillRect(R()*N,R()*N,1.3,1.3);}
+     S.seat=tex(c,[2,3]);}
+
+    // diamond grip mat for the foot wells
+    {const N=128,c=mk(N,N),x=c.getContext('2d');
+     x.fillStyle='#10141a';x.fillRect(0,0,N,N);x.fillStyle='#2b323b';
+     for(let gy=0;gy<N;gy+=16)for(let gx=0;gx<N;gx+=16){x.beginPath();x.moveTo(gx+8,gy+2);x.lineTo(gx+14,gy+8);x.lineTo(gx+8,gy+14);x.lineTo(gx+2,gy+8);x.closePath();x.fill();}
+     S.mat=tex(c,[2,9]);}
+
+    // fine plastic grain (bump only)
+    {const N=128,c=mk(N,N),x=c.getContext('2d'),im=x.createImageData(N,N);
+     for(let i=0;i<N*N;i++){const v=110+R()*60;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255;}
+     x.putImageData(im,0,0);S.grain=tex(c,[6,6],true);}
+
+    // cartoon-ish face wrapped on the head sphere (front = u .25)
+    {const W=512,H=256,c=mk(W,H),x=c.getContext('2d');
+     const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#f2bf94');gr.addColorStop(.6,'#f6c9a0');gr.addColorStop(1,'#e3ac80');
+     x.fillStyle=gr;x.fillRect(0,0,W,H);
+     x.fillStyle='rgba(205,130,95,.55)';[0,256].forEach(cx=>{x.beginPath();x.ellipse(cx,134,13,22,0,0,6.3);x.fill();});
+     const fx=128;
+     x.fillStyle='rgba(240,120,110,.38)';[-44,44].forEach(o=>{x.beginPath();x.ellipse(fx+o,158,13,9,0,0,6.3);x.fill();});
+     x.strokeStyle='#2b1a12';x.lineCap='round';x.lineWidth=5;
+     [-1,1].forEach(s=>{x.beginPath();x.moveTo(fx+s*18,114);x.quadraticCurveTo(fx+s*32,104,fx+s*46,112);x.stroke();});
+     [-1,1].forEach(s=>{x.fillStyle='#fffaf3';x.beginPath();x.ellipse(fx+s*32,136,11,13,0,0,6.3);x.fill();
+       x.fillStyle='#35200f';x.beginPath();x.ellipse(fx+s*32,137,8.5,11,0,0,6.3);x.fill();
+       x.fillStyle='#0d0805';x.beginPath();x.ellipse(fx+s*32,138,5,7,0,0,6.3);x.fill();
+       x.fillStyle='#fff';x.beginPath();x.arc(fx+s*32+3,132,3,0,6.3);x.fill();});
+     x.fillStyle='rgba(150,85,55,.35)';x.beginPath();x.ellipse(fx,157,6,4,0,0,6.3);x.fill();
+     x.fillStyle='#6f1a26';x.beginPath();x.ellipse(fx,178,19,13,0,0,Math.PI);x.fill();
+     x.fillStyle='#fff';x.fillRect(fx-16,177,32,5);
+     x.fillStyle='#d9576a';x.beginPath();x.ellipse(fx,187,10,5,0,Math.PI,6.3);x.fill();
+     S.face=tex(c);}
+
+    // soft round droplet for the spray points
+    {const c=mk(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,1,32,32,30);
+     gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.75)');gr.addColorStop(1,'rgba(255,255,255,0)');
+     x.fillStyle=gr;x.fillRect(0,0,64,64);S.drop=new T.CanvasTexture(c);}
+
+    // V-shaped foam wake (u across, v: 1 = stern, 0 = far end)
+    {const W=256,H=512,c=mk(W,H),x=c.getContext('2d');
+     const blob=(px,py,r,a)=>{const gr=x.createRadialGradient(px,py,0,px,py,r);gr.addColorStop(0,'rgba(255,255,255,'+a+')');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.beginPath();x.arc(px,py,r,0,6.3);x.fill();};
+     for(let i=0;i<2600;i++){
+       const py=R()*H,f=py/H,fade=Math.pow(1-f,1.1),m=R();let px;
+       if(m<.42)px=W*(.04+R()*.17);else if(m<.84)px=W*(.79+R()*.17);else px=W*(.3+R()*.4);
+       if(m>=.84&&R()<.5)px=W*(.46+R()*.08);
+       blob(px,py,2+R()*9,(.10+R()*.22)*fade+.02*fade);}
+     x.globalCompositeOperation='destination-in';
+     const mg=x.createLinearGradient(0,0,0,H);mg.addColorStop(0,'rgba(0,0,0,.95)');mg.addColorStop(.7,'rgba(0,0,0,.5)');mg.addColorStop(1,'rgba(0,0,0,0)');
+     x.fillStyle=mg;x.fillRect(0,0,W,H);
+     const eg=x.createLinearGradient(0,0,W,0);eg.addColorStop(0,'rgba(0,0,0,0)');eg.addColorStop(.1,'rgba(0,0,0,1)');eg.addColorStop(.9,'rgba(0,0,0,1)');eg.addColorStop(1,'rgba(0,0,0,0)');
+     x.fillStyle=eg;x.fillRect(0,0,W,H);
+     S.wake=new T.CanvasTexture(c);S.wake.colorSpace=T.SRGBColorSpace;}
+
+    C.sh=S;
+  }
+  const SH=C.sh, env=SH.env;
+
+  // ---------- hull shape: lofted cross sections, stern(t=0) -> bow(t=1) ----------
+  const L0=-2.2, L1=2.75, NS=44, NJ=32;
+  const sec=t=>{
+    const b=ss(.5,1,t);
+    let w=(.78+.14*ss(0,.38,t))*Math.sqrt(Math.max(0,1-Math.pow(b,2.4)));   // elliptical, rounded nose
+    const top=.72+.04*t+.26*ss(.45,1,t), bot=.02+.70*Math.pow(ss(.40,1,t),1.3);
+    let k=1;if(t<.05){const q=1-t/.05;k=.82+.18*Math.sqrt(Math.max(0,1-q*q));}
+    w=Math.max(w*k,.03);
+    return{w,yc:(top+bot)/2,h:Math.max((top-bot)/2*k,.05)};
+  };
+  if(!C.geo){
+    const ring=[];
+    for(let i=0;i<=NS;i++){const t=i/NS,q=sec(t),z=L0+(L1-L0)*t,row=[];
+      for(let j=0;j<NJ;j++){const a=j/NJ*Math.PI*2,s=Math.sin(a),c=Math.cos(a),up=c>=0;
+        const ex=up?.72:.95,ey=up?.55:1;
+        row.push([q.w*Math.sign(s)*Math.pow(Math.abs(s),ex),q.yc+q.h*Math.sign(c)*Math.pow(Math.abs(c),ey),z]);}
+      ring.push(row);}
+    const loft=js=>{const n=js.length,pos=[],uv=[],idx=[];
+      for(let i=0;i<=NS;i++)for(let k=0;k<n;k++){const p=ring[i][js[k]%NJ];pos.push(p[0],p[1],p[2]);uv.push(k/(n-1),i/NS);}
+      for(let i=0;i<NS;i++)for(let k=0;k<n-1;k++){const A=i*n+k,B=A+1,D=(i+1)*n+k+1,E=(i+1)*n+k;idx.push(A,E,B,B,E,D);}
+      const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setIndex(idx);geo.computeVertexNormals();return geo;};
+    const paintJ=[],bellyJ=[];for(let j=22;j<=42;j++)paintJ.push(j);for(let j=10;j<=22;j++)bellyJ.push(j);
+    // flat stern plate
+    const cp=[0,0,0];ring[0].forEach(p=>{cp[0]+=p[0]/NJ;cp[1]+=p[1]/NJ;cp[2]+=p[2]/NJ;});
+    const cpos=[cp[0],cp[1],cp[2]],cuv=[.5,.5],cidx=[];
+    for(let j=0;j<NJ;j++){const p=ring[0][j];cpos.push(p[0],p[1],p[2]);cuv.push(.5+p[0]*.5,(p[1]-.02)*1.4);}
+    for(let j=0;j<NJ;j++)cidx.push(0,1+j,1+(j+1)%NJ);
+    const cap=new T.BufferGeometry();cap.setAttribute('position',new T.Float32BufferAttribute(cpos,3));cap.setAttribute('uv',new T.Float32BufferAttribute(cuv,2));cap.setIndex(cidx);cap.computeVertexNormals();
+    // rubber rub-rail along the chine on both sides
+    const rail=j=>{const pts=[];for(let i=2;i<=NS-3;i++){const p=ring[i][j];pts.push(new T.Vector3(p[0]*1.012,p[1]+.005,p[2]));}
+      return new T.TubeGeometry(new T.CatmullRomCurve3(pts),90,.045,8,false);};
+    C.geo={paint:loft(paintJ),belly:loft(bellyJ),cap,railR:rail(10),railL:rail(22)};
+  }
+  const G=C.geo;
+
+  // ---------- colour-dependent textures (cached per colour) ----------
+  const ck='k'+colorHex;
+  if(!C[ck]){
+    const X={};
+    // hull paint: gradients, pin-stripes, panel lines and metallic flake
+    {const W=512,H=1024,c=mk(W,H),x=c.getContext('2d');
+     let gr=x.createLinearGradient(0,0,W,0);
+     gr.addColorStop(0,cD);gr.addColorStop(.2,c0);gr.addColorStop(.5,sh(.1));gr.addColorStop(.8,c0);gr.addColorStop(1,cD);
+     x.fillStyle=gr;x.fillRect(0,0,W,H);
+     gr=x.createLinearGradient(0,H,0,0);gr.addColorStop(0,'rgba(0,0,0,.30)');gr.addColorStop(.45,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(255,255,255,.10)');
+     x.fillStyle=gr;x.fillRect(0,0,W,H);
+     const Xp=u=>W*u,Yp=t=>H*(1-t);
+     const stripe=(u0,w0,t0,t1,col)=>{x.fillStyle=col;x.beginPath();x.moveTo(Xp(u0-w0),Yp(t0));x.lineTo(Xp(u0+w0),Yp(t0));x.lineTo(Xp(u0+w0*.35),Yp(t1));x.lineTo(Xp(u0-w0*.35),Yp(t1));x.closePath();x.fill();};
+     [.17,.83].forEach(u=>{stripe(u,.014,.10,.90,'#f4f8ff');stripe(u+(u<.5?.034:-.034),.005,.10,.88,cDD);});
+     x.strokeStyle='rgba(0,0,0,.30)';x.lineWidth=2;
+     [.44,.56].forEach(u=>{x.beginPath();x.moveTo(Xp(u),Yp(.5));x.lineTo(Xp(u),Yp(.98));x.stroke();});
+     x.beginPath();x.roundRect?x.roundRect(Xp(.2),Yp(.40),W*.6,H*.30,18):x.rect(Xp(.2),Yp(.40),W*.6,H*.30);x.stroke();
+     for(let i=0;i<9000;i++){const light=R()<.6;x.fillStyle=light?'rgba(255,255,255,'+(.04+R()*.08)+')':'rgba(0,0,0,'+(.04+R()*.06)+')';x.fillRect(R()*W,R()*H,1+R()*1.4,1+R()*1.4);}
+     X.paint=tex(c);}
+
+    // life-vest wrapped on the torso ellipsoid (front u=.25 -> x=128, back x=384)
+    {const W=512,H=512,c=mk(W,H),x=c.getContext('2d');
+     let gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,cL);gr.addColorStop(.5,c0);gr.addColorStop(.7,cD);
+     x.fillStyle=gr;x.fillRect(0,0,W,H);
+     x.strokeStyle='rgba(0,0,30,.30)';x.lineWidth=3;
+     for(let y=88;y<330;y+=34){x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke();}
+     [58,198,314,454,384].forEach(sx=>{x.beginPath();x.moveTo(sx,70);x.lineTo(sx,330);x.stroke();});
+     x.fillStyle='rgba(255,255,255,.08)';x.fillRect(66,80,56,230);x.fillRect(134,80,56,230);x.fillRect(322,80,120,230);
+     x.strokeStyle='#cfd6df';x.lineWidth=4;x.beginPath();x.moveTo(128,64);x.lineTo(128,330);x.stroke();
+     x.strokeStyle='#697382';x.lineWidth=2;x.setLineDash([3,3]);x.beginPath();x.moveTo(128,64);x.lineTo(128,330);x.stroke();x.setLineDash([]);
+     const by=H*.64,bh2=H*.075;
+     x.fillStyle='#10141a';x.fillRect(0,by,W,bh2);
+     x.fillStyle='#aab2bd';x.fillRect(112,by-3,32,bh2+6);x.fillStyle='#10141a';x.fillRect(119,by+5,18,bh2-10);
+     x.fillStyle=cD;[68,168,326,426].forEach(tx=>x.fillRect(tx,by-9,20,bh2+18));
+     x.fillStyle='#0f131a';x.fillRect(0,H*.715,W,H);
+     x.fillStyle='rgba(255,255,255,.05)';for(let i=0;i<14;i++){x.fillRect(R()*W,H*.72+R()*H*.25,2,26+R()*30);}
+     x.fillStyle=cDD;x.fillRect(0,0,W,34);
+     for(let i=0;i<3500;i++){x.fillStyle='rgba(255,255,255,'+(.02+R()*.04)+')';x.fillRect(R()*W,R()*H,1.3,1.3);}
+     X.vest=tex(c);}
+
+    // helmet shell: stripes are analytic so they stay parallel on the sphere
+    const helmet=(thS,thL,phS,phL,band)=>{
+      const W=256,H=128,c=mk(W,H),x=c.getContext('2d'),im=x.createImageData(W,H),d=im.data;
+      const LR=BR+(255-BR)*.74,LG=BG+(255-BG)*.74,LB=BB+(255-BB)*.74;
+      for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+        const u=(px+.5)/W,v=(py+.5)/H,th=thS+v*thL,ph=phS+u*phL,ex=Math.abs(-Math.cos(ph)*Math.sin(th));
+        let s=Math.max(1-ss(.07,.086,ex),ss(.145,.158,ex)*(1-ss(.185,.198,ex)));
+        const sd=1.10-.38*th/Math.PI,trim=band&&v>.93?.32:1;
+        const i=(py*W+px)*4;
+        d[i]=clamp01((BR*sd*(1-s*.92)+LR*s*.92)/255)*255*trim;
+        d[i+1]=clamp01((BG*sd*(1-s*.92)+LG*s*.92)/255)*255*trim;
+        d[i+2]=clamp01((BB*sd*(1-s*.92)+LB*s*.92)/255)*255*trim;d[i+3]=255;}
+      x.putImageData(im,0,0);return tex(c);};
+    X.hDome=helmet(0,Math.PI*.5,0,Math.PI*2,false);
+    X.hBand=helmet(Math.PI*.5,Math.PI*.23,Math.PI/2+.85,Math.PI*2-1.7,true);
+    C[ck]=X;
+  }
+  const X=C[ck];
+
+  // ---------- materials ----------
+  const phys=o=>{const m=new T.MeshPhysicalMaterial(o);m.envMap=env;return m;};
+  const std=o=>{const m=new T.MeshStandardMaterial(o);m.envMap=env;return m;};
+  const paint=phys({map:X.paint,color:0xffffff,roughness:.40,metalness:.12,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.7});
+  const paintPlain=phys({color:colorHex,roughness:.38,metalness:.1,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.7});
+  const bellyM=std({map:SH.belly,bumpMap:SH.belly,bumpScale:.8,roughness:.42,metalness:.1,envMapIntensity:.8});
+  const dark=std({color:0x151b24,roughness:.5,metalness:.05,bumpMap:SH.grain,bumpScale:.5,envMapIntensity:.8});
+  const rubber=std({color:0x0c0f14,roughness:.82,metalness:0,envMapIntensity:.4});
+  const glossDark=phys({color:0x0a1018,roughness:.12,metalness:.3,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1.3});
+  const metal=std({color:0x8b95a3,roughness:.32,metalness:.9,envMapIntensity:1.1});
+  const seatM=std({map:SH.seat,bumpMap:SH.seat,bumpScale:1.6,roughness:.55,metalness:0,envMapIntensity:.7});
+  const matM=std({map:SH.mat,bumpMap:SH.mat,bumpScale:1.2,roughness:.85,envMapIntensity:.3});
+  const skin=std({color:0xf3c39a,roughness:.6,envMapIntensity:.4,emissive:0x5a3a22,emissiveIntensity:.5});
+  const faceM=std({map:SH.face,roughness:.6,envMapIntensity:.4,emissive:0xffffff,emissiveMap:SH.face,emissiveIntensity:.28});
+  const vestM=std({map:X.vest,bumpMap:X.vest,bumpScale:1.0,roughness:.78,envMapIntensity:.45});
+  const shorts=std({color:0x12171f,roughness:.9,envMapIntensity:.3});
+  const shoe=std({color:0x2b2f36,roughness:.7,envMapIntensity:.4});
+  const helm=m=>phys({map:m,color:0xffffff,roughness:.28,metalness:.1,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.2});
+  const helmD=helm(X.hDome), helmB=helm(X.hBand);
+  helmB.side=T.DoubleSide;
+
+  // everything that sits on the deck (console, seat, rider) lives in one group lifted onto the deck line
+  const deck=new T.Group();deck.position.y=.16;g.add(deck);
+  const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);deck.add(o);return o;};
+  const Yv=new T.Vector3(0,1,0);
+  const limb=(a,b,r,m)=>{const A=new T.Vector3(a[0],a[1],a[2]),B=new T.Vector3(b[0],b[1],b[2]),d=B.clone().sub(A),len=d.length();
+    const o=new T.Mesh(new T.CapsuleGeometry(r,Math.max(.01,len-2*r),5,12),m);
+    o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(Yv,d.normalize());deck.add(o);return o;};
+
+  // ---------- hull ----------
+  const hullP=new T.Mesh(G.paint,paint);g.add(hullP);
+  const hullB=new T.Mesh(G.belly,bellyM);g.add(hullB);
+  g.add(new T.Mesh(G.cap,bellyM));
+  g.add(new T.Mesh(G.railR,rubber));g.add(new T.Mesh(G.railL,rubber));
+
+  // ---------- deck: hood, console, seat, foot wells ----------
+  add(new T.SphereGeometry(1,28,18),paintPlain,0,.84,1.05,.58,.28,1.05);                // hood
+  add(new T.SphereGeometry(1,24,12),dark,0,.90,.50,.56,.12,.50);                         // hood trim ring
+  add(new T.SphereGeometry(1,24,16),glossDark,0,1.0,.50,.38,.16,.38);                   // dash console
+  [-1,1].forEach(s=>add(new T.BoxGeometry(.30,.06,.18),dark,s*.50,.95,.56,1,1,1,0,s*-.30,s*.10)); // mirror wings
+  add(new T.SphereGeometry(1,28,16),seatM,0,.78,-.85,.46,.26,1.0);                      // seat
+  add(new T.CapsuleGeometry(.13,.62,6,14),seatM,0,.80,-1.70,1,1,1,0,0,Math.PI/2);       // seat back lip
+  [-1,1].forEach(s=>add(new T.BoxGeometry(.34,.03,1.3),matM,s*.58,.59,-.35));            // foot mats
+  add(new T.BoxGeometry(.90,.10,.16),dark,0,.56,-2.12);                                  // rear bumper
+  add(new T.CylinderGeometry(.21,.24,.24,20),metal,0,.21,-2.30,1,1,1,Math.PI/2);        // jet nozzle
+  // steering
+  add(new T.CylinderGeometry(.06,.07,.42,10),dark,0,1.12,.50,1,1,1,.42);
+  add(new T.CylinderGeometry(.05,.05,1.17,12),rubber,0,1.28,.46,1,1,1,0,0,Math.PI/2);
+
+  // ---------- rider ----------
+  add(new T.SphereGeometry(1,28,20),vestM,0,1.46,-.42,.42,.58,.32,.36);                  // torso in vest
+  add(new T.SphereGeometry(.34,28,20),faceM,0,2.02,-.18);                                // head + face
+  add(new T.SphereGeometry(.42,32,18,0,Math.PI*2,0,Math.PI*.5),helmD,0,2.12,-.18);       // helmet dome
+  add(new T.SphereGeometry(.42,32,10,Math.PI/2+.85,Math.PI*2-1.7,Math.PI*.5,Math.PI*.23),helmB,0,2.12,-.18); // helmet band
+  [-1,1].forEach(s=>add(new T.CylinderGeometry(.05,.05,.05,12),glossDark,s*.42,2.12,-.02,1,1,1,0,0,Math.PI/2)); // helmet cams
   [-1,1].forEach(s=>{
-    add(new THREE.CapsuleGeometry(.13,.52,4,10),skin,s*.44,1.48,.05,1,1,1,1.15,0,s*.30); // arm
-    add(new THREE.CapsuleGeometry(.16,.45,4,10),dark,s*.48,.92,-.55,1,1,1,1.25);          // leg
+    limb([s*.48,1.70,-.22],[s*.52,1.31,.43],.092,skin);                                  // arm
+    add(new T.SphereGeometry(.115,16,12),skin,s*.52,1.28,.46);                           // hand
+    limb([s*.27,1.08,-.80],[s*.50,.98,-.12],.15,shorts);                                 // thigh
+    limb([s*.50,.98,-.12],[s*.56,.70,-.30],.085,skin);                                   // shin
+    add(new T.BoxGeometry(.2,.12,.34),shoe,s*.56,.64,-.26);                              // shoe
   });
-  // wake: foam V-trail behind + spray droplets (animated in placeRacer)
-  const wakeGeo=new THREE.BufferGeometry();
-  wakeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.7,0,-2.0, .7,0,-2.0, -2.6,0,-9.5, 2.6,0,-9.5],3));
-  wakeGeo.setIndex([0,1,2,1,3,2]); wakeGeo.computeVertexNormals();
-  const wake=new THREE.Mesh(wakeGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.30,side:THREE.DoubleSide,depthWrite:false}));
-  wake.position.y=-.18; g.add(wake);
-  const N=46, pos=new Float32Array(N*3), seed=new Float32Array(N);
+
+  // ---------- wake (foam V-trail) + spray droplets + waterline foam ----------
+  const wp=[],wu=[],wi=[],RS=16;
+  for(let r=0;r<=RS;r++){const f=r/RS,hw=.7+1.9*f,z=-2.0-7.5*f;wp.push(-hw,0,z,hw,0,z);wu.push(0,1-f,1,1-f);if(r<RS){const a=2*r;wi.push(a,a+1,a+2,a+1,a+3,a+2);}}
+  const wakeGeo=new T.BufferGeometry();
+  wakeGeo.setAttribute('position',new T.Float32BufferAttribute(wp,3));wakeGeo.setAttribute('uv',new T.Float32BufferAttribute(wu,2));
+  wakeGeo.setIndex(wi);wakeGeo.computeVertexNormals();
+  const wake=new T.Mesh(wakeGeo,new T.MeshBasicMaterial({map:SH.wake,color:0xffffff,transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
+  wake.position.y=-.18;wake.frustumCulled=false;g.add(wake);
+
+  const N=46,pos=new Float32Array(N*3),seed=new Float32Array(N);
   for(let i=0;i<N;i++)seed[i]=Math.random();
-  const sprayGeo=new THREE.BufferGeometry();
-  sprayGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');
-  const gr=cx.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');
-  cx.fillStyle=gr;cx.fillRect(0,0,64,64);
-  const sprayPts=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xeaf7ff,size:.5,map:new THREE.CanvasTexture(cv),transparent:true,opacity:.95,depthWrite:false}));
-  g.add(sprayPts);
+  const sprayGeo=new T.BufferGeometry();sprayGeo.setAttribute('position',new T.BufferAttribute(pos,3));
+  const sprayPts=new T.Points(sprayGeo,new T.PointsMaterial({color:0xf4fbff,size:.55,map:SH.drop,transparent:true,opacity:.95,depthWrite:false,toneMapped:false,fog:false}));
+  sprayPts.frustumCulled=false;g.add(sprayPts);
+
+  // contact foam hugging the hull at the waterline
+  if(!C.foam){
+    const W=288,H=480,c=mk(W,H),x=c.getContext('2d');
+    const cx=px=>(px/3.6+.5)*W, cy=z=>(z+2.6)/6.0*H;
+    const outline=k=>{x.beginPath();for(let i=0;i<=40;i++){const t=i/40,w=sec(t).w*k,z=L0+(L1-L0)*t;i?x.lineTo(cx(w),cy(z)):x.moveTo(cx(w),cy(z));}
+      for(let i=40;i>=0;i--){const t=i/40,w=sec(t).w*k,z=L0+(L1-L0)*t;x.lineTo(cx(-w),cy(z));}x.closePath();};
+    x.shadowColor='rgba(255,255,255,.9)';x.shadowBlur=16;x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=14;outline(1.04);x.stroke();
+    x.shadowBlur=0;x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=5;outline(1.02);x.stroke();
+    for(let i=0;i<1800;i++){const t=R(),w=sec(t).w*(1.04+R()*.22),z=L0+(L1-L0)*t+(R()-.5)*.2,side=R()<.5?-1:1;
+      x.fillStyle='rgba(255,255,255,'+(.15+R()*.5)+')';x.beginPath();x.arc(cx(side*w),cy(z),1+R()*3.2,0,6.3);x.fill();}
+    for(let i=0;i<500;i++){const px=(R()-.5)*1.5,z=-2.2-R()*.4;x.fillStyle='rgba(255,255,255,'+(.15+R()*.4)+')';x.beginPath();x.arc(cx(px),cy(z),1.5+R()*4,0,6.3);x.fill();}
+    for(let i=0;i<260;i++){const t=.78+R()*.22,w=sec(t).w*(1.1+R()*.4),z=L0+(L1-L0)*t+R()*.3,side=R()<.5?-1:1;
+      x.fillStyle='rgba(255,255,255,'+(.3+R()*.5)+')';x.beginPath();x.arc(cx(side*w),cy(z),1.5+R()*3.5,0,6.3);x.fill();}
+    C.foam=new T.CanvasTexture(c);C.foam.colorSpace=T.SRGBColorSpace;
+  }
+  const foam=new T.Mesh(new T.PlaneGeometry(3.6,6.0),new T.MeshBasicMaterial({map:C.foam,transparent:true,opacity:.9,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  foam.rotation.x=-Math.PI/2;foam.position.set(0,.035,.4);g.add(foam);
+
+  // ---------- shadows ----------
+  g.traverse(o=>{if(o.isMesh&&o!==wake&&o!==foam)o.castShadow=true;});
+  [hullP,hullB].forEach(o=>o.receiveShadow=true);
+  g.traverse(o=>{if(o.isMesh&&(o.material===seatM||o.material===vestM||o.material===faceM||o.material===paintPlain))o.receiveShadow=true;});
+
   g.userData={wake,sprayPts,seed};
-  g.traverse(o=>{ if(o.isMesh&&o!==wake) o.castShadow=true; });
   return g;
 }
 
