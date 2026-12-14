@@ -5,11 +5,31 @@ import { sfx, vibrate } from './audio.js';
 
 // Smooth 3D race: spline track, delta-time, shared geo/mat, instancing, capped pixel ratio.
 let renderer, scene, camera, curve, curveLen, raf=0, lastT=0;
-let racers=[], coins=[], gates=[], obstacles=[], water, spray=[];
+let racers=[], coins=[], gates=[], obstacles=[], water, spray=[], scenery=[];
 let state=null, input={left:false,right:false,boost:false};
 const V=new THREE.Vector3(), V2=new THREE.Vector3(), T=new THREE.Vector3(), N=new THREE.Vector3();
 const dummy=new THREE.Object3D();
 let coinMesh, onHud=null, onFinish=null;
+
+
+// procedural textures (no external files): water sparkle, sand, grass
+function makeTex(draw,size=256,rep=8){
+  const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);
+  t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const waterTex=()=>makeTex((x,s)=>{x.fillStyle='#ffffff';x.fillRect(0,0,s,s);
+  for(let i=0;i<900;i++){x.strokeStyle=`rgba(255,255,255,${.25+Math.random()*.6})`;x.lineWidth=1+Math.random()*1.6;
+    const px=Math.random()*s,py=Math.random()*s,l=6+Math.random()*22;
+    x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+l/2,py-3,px+l,py);x.stroke();}
+  for(let i=0;i<500;i++){x.fillStyle=`rgba(0,60,110,${Math.random()*.18})`;
+    x.fillRect(Math.random()*s,Math.random()*s,2+Math.random()*8,1.5);}},256,26);
+const sandTex=()=>makeTex((x,s)=>{x.fillStyle='#f6e3b4';x.fillRect(0,0,s,s);
+  for(let i=0;i<2600;i++){x.fillStyle=Math.random()<.5?'rgba(190,150,90,.35)':'rgba(255,250,230,.5)';
+    x.fillRect(Math.random()*s,Math.random()*s,1.6,1.6);}},256,4);
+const grassTex=()=>makeTex((x,s)=>{x.fillStyle='#2fae5f';x.fillRect(0,0,s,s);
+  for(let i=0;i<3200;i++){x.strokeStyle=Math.random()<.5?'rgba(10,90,40,.55)':'rgba(140,230,150,.5)';
+    const px=Math.random()*s,py=Math.random()*s;x.beginPath();x.moveTo(px,py);x.lineTo(px+(Math.random()-.5)*3,py-4-Math.random()*5);x.stroke();}},256,5);
 
 function jetSki(colorHex){
   const g=new THREE.Group();
@@ -61,6 +81,7 @@ function jetSki(colorHex){
 }
 
 function buildTrack(level,map){
+  scenery=[];
   const pts=[]; const L=CONFIG.trackLength(level);
   const bends=5+(level%4);
   for(let i=0;i<=bends;i++){
@@ -70,8 +91,8 @@ function buildTrack(level,map){
   curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.35);
   curveLen=curve.getLength();
   // water
-  const wgeo=new THREE.PlaneGeometry(900,L+500,30,44);
-  water=new THREE.Mesh(wgeo,new THREE.MeshStandardMaterial({color:map.water,roughness:.25,metalness:.05,transparent:true,opacity:.96}));
+  const wgeo=new THREE.PlaneGeometry(900,L+500,56,80);
+  water=new THREE.Mesh(wgeo,new THREE.MeshStandardMaterial({color:map.water,map:waterTex(),bumpMap:waterTex(),bumpScale:1.4,roughness:.12,metalness:.08,transparent:true,opacity:.97,flatShading:true}));
   water.rotation.x=-Math.PI/2; water.position.set(0,0,-L/2); water.receiveShadow=true; scene.add(water);
   water.userData.base=wgeo.attributes.position.array.slice();
 
@@ -82,7 +103,7 @@ function buildTrack(level,map){
       if(i<seg){ const a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); } }
     const rg=new THREE.BufferGeometry();
     rg.setAttribute('position',new THREE.Float32BufferAttribute(posArr,3)); rg.setIndex(idx); rg.computeVertexNormals();
-    const ribbon=new THREE.Mesh(rg,new THREE.MeshStandardMaterial({color:0x35c4f3,roughness:.2,transparent:true,opacity:.75}));
+    const ribbon=new THREE.Mesh(rg,new THREE.MeshStandardMaterial({color:0x35c4f3,roughness:.2,transparent:true,opacity:.14}));
     scene.add(ribbon); }
   // buoys both sides (instanced)
   const buoyGeo=new THREE.CylinderGeometry(.55,.75,1.5,10);
@@ -100,37 +121,120 @@ function buildTrack(level,map){
     });
   }
   scene.add(buoys,bands);
-  // islands + palms (instanced trunks/leaves)
-  const islMat=new THREE.MeshStandardMaterial({color:0xf2ddae,roughness:1});
+  // islands + realistic palms (instanced trunks, fronds, coconuts) + clouds
+  const _st=sandTex(); const islMat=new THREE.MeshStandardMaterial({map:_st,bumpMap:_st,bumpScale:.6,roughness:1});
+  const _gt=grassTex(); const grassMat=new THREE.MeshStandardMaterial({map:_gt,bumpMap:_gt,bumpScale:.8,roughness:1});
   const rockMat=new THREE.MeshStandardMaterial({color:0x8d99a6,roughness:1,flatShading:true});
-  const trunkG=new THREE.CylinderGeometry(.18,.3,4.4,7), leafG=new THREE.ConeGeometry(2.2,1.6,8);
-  const nP=70, trunks=new THREE.InstancedMesh(trunkG,new THREE.MeshStandardMaterial({color:0x8a5a33}),nP);
-  const leaves=new THREE.InstancedMesh(leafG,new THREE.MeshStandardMaterial({color:0x1faa59,flatShading:true}),nP);
-  let pi=0;
-  for(let i=0;i<16;i++){
-    const t=(i+Math.random()*.7)/16; curve.getPointAt(Math.min(t,1),V); curve.getTangentAt(Math.min(t,1),T); N.set(-T.z,0,T.x);
-    const side=i%2?1:-1, dist=34+Math.random()*46;
-    const ix=V.x+N.x*dist*side, iz=V.z+N.z*dist*side, r=9+Math.random()*13;
-    const isl=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.25,2.4,9),islMat);
-    isl.position.set(ix,.4,iz); scene.add(isl);
-    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(r*.32,0),rockMat);
-    rock.position.set(ix+r*.3,1.6,iz-r*.2); scene.add(rock);
-    const palms=3+Math.floor(Math.random()*3);
+  const trunkG=new THREE.CylinderGeometry(.16,.30,5.2,7);
+  const frondG=new THREE.ConeGeometry(.55,4.6,5); frondG.translate(0,2.3,0); frondG.scale(1,1,.22);
+  const nP=80, F=8;
+  const trunks=new THREE.InstancedMesh(trunkG,new THREE.MeshStandardMaterial({color:0x8a5a33,roughness:1}),nP);
+  const fronds=new THREE.InstancedMesh(frondG,new THREE.MeshStandardMaterial({color:0x159947,roughness:.9,flatShading:true,side:THREE.DoubleSide}),nP*F);
+  const nuts=new THREE.InstancedMesh(new THREE.SphereGeometry(.24,8,6),new THREE.MeshStandardMaterial({color:0x6b4423}),nP*3);
+  const clouds=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9}),90);
+  let pi=0,fi=0,ni=0,ci=0;
+  for(let i=0;i<18;i++){
+    const t=(i+Math.random()*.7)/18; curve.getPointAt(Math.min(t,1),V); curve.getTangentAt(Math.min(t,1),T); N.set(-T.z,0,T.x);
+    const side=i%2?1:-1, dist=27+Math.random()*30;
+    const ix=V.x+N.x*dist*side, iz=V.z+N.z*dist*side, r=13+Math.random()*14;
+    const grp=new THREE.Group(); grp.userData.t=Math.min(t,1);
+    const isl=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*1.3,3.2,14),islMat);
+    isl.position.set(ix,.5,iz); isl.receiveShadow=true; grp.add(isl);
+    const grass=new THREE.Mesh(new THREE.CylinderGeometry(r*.66,r*.78,1.1,14),grassMat);
+    grass.position.set(ix,2.2,iz); grp.add(grass);
+    const foam=new THREE.Mesh(new THREE.TorusGeometry(r*1.22,.55,6,36),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));
+    foam.rotation.x=Math.PI/2; foam.position.set(ix,.12,iz); foam.scale.z=.35; grp.add(foam);
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(r*.30,0),rockMat);
+    rock.position.set(ix+r*.35,1.8,iz-r*.2); rock.castShadow=true; grp.add(rock);
+    scene.add(grp); scenery.push(grp);
+    const palms=4+Math.floor(Math.random()*4);
     for(let j=0;j<palms&&pi<nP;j++,pi++){
-      const px=ix+(Math.random()-.5)*r*1.1, pz=iz+(Math.random()-.5)*r*1.1;
-      dummy.position.set(px,3.4,pz); dummy.rotation.set((Math.random()-.5)*.35,0,(Math.random()-.5)*.35); dummy.scale.setScalar(.9+Math.random()*.5);
+      const px=ix+(Math.random()-.5)*r*.95, pz=iz+(Math.random()-.5)*r*.95;
+      const sc=1.35+Math.random()*.75, lean=(Math.random()-.5)*.38, leanZ=(Math.random()-.5)*.38;
+      dummy.position.set(px,2.6+2.6*sc,pz); dummy.rotation.set(lean,Math.random()*3,leanZ); dummy.scale.setScalar(sc);
       dummy.updateMatrix(); trunks.setMatrixAt(pi,dummy.matrix);
-      dummy.position.y=6.1*dummy.scale.y; dummy.updateMatrix(); leaves.setMatrixAt(pi,dummy.matrix);
+      const tx=px+Math.sin(leanZ)*-5.0*sc, tz=pz+Math.sin(lean)*5.0*sc, ty=2.6+5.15*sc;
+      for(let k=0;k<F;k++,fi++){
+        dummy.position.set(tx,ty,tz);
+        dummy.rotation.set(0,0,0); dummy.rotateY(k/F*Math.PI*2+Math.random()*.3); dummy.rotateX(1.15+Math.random()*.35);
+        dummy.scale.set(sc,sc,sc); dummy.updateMatrix(); fronds.setMatrixAt(fi,dummy.matrix);
+      }
+      for(let k=0;k<3;k++,ni++){
+        dummy.position.set(tx+(Math.random()-.5)*.6,ty-.35,tz+(Math.random()-.5)*.6);
+        dummy.rotation.set(0,0,0); dummy.scale.setScalar(sc); dummy.updateMatrix(); nuts.setMatrixAt(ni,dummy.matrix);
+      }
     }
+    // puffy cloud above some islands
+    if(ci<84){ const cx=ix+(Math.random()-.5)*60, cz=iz+(Math.random()-.5)*60, cy=42+Math.random()*22;
+      for(let k=0;k<5;k++,ci++){ dummy.position.set(cx+(k-2)*4.2,cy+Math.random()*1.6,cz+(Math.random()-.5)*3);
+        dummy.rotation.set(0,0,0); dummy.scale.set(5.5-Math.abs(k-2)*1.1,2.1,3.6); dummy.updateMatrix(); clouds.setMatrixAt(ci,dummy.matrix); } }
   }
-  trunks.count=leaves.count=pi; scene.add(trunks,leaves);
+  trunks.count=pi; fronds.count=fi; nuts.count=ni; clouds.count=ci;
+  trunks.castShadow=fronds.castShadow=true;
+  scene.add(trunks,fronds,nuts,clouds);
+
+  // lush bushes + flowers on islands, distant mountains, lighthouse, birds
+  const bush=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),
+    new THREE.MeshStandardMaterial({color:0x1e9e4a,roughness:1,flatShading:true}),220);
+  const flower=new THREE.InstancedMesh(new THREE.SphereGeometry(.16,6,5),
+    new THREE.MeshBasicMaterial({color:0xff5d8f}),160);
+  let bi=0,fl=0;
+  for(const grp of scenery){ if(!grp.isGroup)continue;
+    const isl=grp.children[0], cx=isl.position.x, cz=isl.position.z;
+    for(let k=0;k<9&&bi<220;k++,bi++){ const a=Math.random()*6.28,d=Math.random()*7;
+      dummy.position.set(cx+Math.cos(a)*d,2.9,cz+Math.sin(a)*d); dummy.rotation.set(0,Math.random()*3,0);
+      dummy.scale.set(1.4+Math.random()*1.8,1+Math.random(),1.4+Math.random()*1.8);
+      dummy.updateMatrix(); bush.setMatrixAt(bi,dummy.matrix); }
+    for(let k=0;k<7&&fl<160;k++,fl++){ const a=Math.random()*6.28,d=Math.random()*8;
+      dummy.position.set(cx+Math.cos(a)*d,3.3,cz+Math.sin(a)*d); dummy.rotation.set(0,0,0);
+      dummy.scale.setScalar(1); dummy.updateMatrix(); flower.setMatrixAt(fl,dummy.matrix); }
+  }
+  bush.count=bi; flower.count=fl; scene.add(bush,flower);
+  const mMat=new THREE.MeshStandardMaterial({color:0x5b8a72,roughness:1,flatShading:true});
+  for(let i=0;i<10;i++){ const t=i/10; curve.getPointAt(t,V);
+    [-1,1].forEach(s=>{ const m=new THREE.Mesh(new THREE.ConeGeometry(55+Math.random()*40,42+Math.random()*30,7),mMat);
+      m.position.set(V.x+s*(190+Math.random()*90),8,V.z+(Math.random()-.5)*120); scene.add(m); }); }
+  // lighthouse on a mid island
+  { curve.getPointAt(.5,V); curve.getTangentAt(.5,T); N.set(-T.z,0,T.x);
+    const lx=V.x+N.x*34, lz=V.z+N.z*34, lh=new THREE.Group();
+    const tower=new THREE.Mesh(new THREE.CylinderGeometry(1.6,2.2,11,12),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6})); tower.position.y=8; lh.add(tower);
+    [5.5,9.5].forEach(y=>{ const band=new THREE.Mesh(new THREE.CylinderGeometry(1.85,1.95,1.8,12),
+      new THREE.MeshStandardMaterial({color:0xe63946})); band.position.y=y; lh.add(band); });
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(1.1,10,8),
+      new THREE.MeshBasicMaterial({color:0xffe66d})); lamp.position.y=14.2; lh.add(lamp);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(1.9,2,12),
+      new THREE.MeshStandardMaterial({color:0x22304a})); roof.position.y=16; lh.add(roof);
+    lh.position.set(lx,0,lz); lh.userData.t=.5; scene.add(lh); scenery.push(lh); }
+
+
+  // beach huts + wooden piers + birds for a lived-in tropical look
+  const hutWall=new THREE.MeshStandardMaterial({color:0xd9a066,roughness:1});
+  const hutRoof=new THREE.MeshStandardMaterial({color:0x8a5a33,roughness:1,flatShading:true});
+  let hutN=0;
+  for(const grp of scenery){ if(!grp.isGroup||hutN>=6)continue; hutN++;
+    const isl=grp.children[0], cx=isl.position.x, cz=isl.position.z;
+    const hut=new THREE.Group();
+    const base=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.8,3.8),hutWall); base.position.y=1.4; hut.add(base);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(3.9,2.2,4),hutRoof);
+    roof.position.y=3.9; roof.rotation.y=Math.PI/4; hut.add(roof);
+    hut.position.set(cx+(Math.random()-.5)*6,2.6,cz+(Math.random()-.5)*6);
+    hut.rotation.y=Math.random()*3; grp.add(hut);
+  }
+  const birdMat=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
+  for(let i=0;i<14;i++){ const t=Math.random(); curve.getPointAt(t,V);
+    const bird=new THREE.Mesh(new THREE.ConeGeometry(.5,1.8,3),birdMat);
+    bird.scale.set(2.6,.25,.7); bird.rotation.z=Math.PI/2;
+    bird.position.set(V.x+(Math.random()-.5)*90,26+Math.random()*16,V.z+(Math.random()-.5)*60);
+    bird.userData.t=t; scene.add(bird); scenery.push(bird); }
+
   // gates (arches) at checkpoints
   gates=[];
   const gateMat=new THREE.MeshStandardMaterial({color:0xff7b1c,emissive:0x552200});
   [.22,.45,.68,.88].forEach((t,idx)=>{
     curve.getPointAt(t,V); curve.getTangentAt(t,T);
     const arch=new THREE.Mesh(new THREE.TorusGeometry(10,.34,8,24,Math.PI),gateMat);
-    arch.position.set(V.x,0,V.z); arch.rotation.y=Math.atan2(T.x,T.z); scene.add(arch);
+    arch.position.set(V.x,0,V.z); arch.rotation.y=Math.atan2(T.x,T.z); arch.userData.t=t; scene.add(arch); scenery.push(arch);
     gates.push({t,passed:false,arch});
   });
   // start/finish arch
@@ -140,6 +244,27 @@ function buildTrack(level,map){
       new THREE.MeshStandardMaterial({color:idx?0xf5b301:0x2ecc71,emissive:idx?0x553a00:0x0a4422}));
     arch.position.set(V.x,0,V.z); arch.rotation.y=Math.atan2(T.x,T.z); scene.add(arch);
   });
+
+  // direction arrows on the water showing which way to go
+  { const arrowG=new THREE.ConeGeometry(1.7,4.4,3); arrowG.rotateX(Math.PI/2); arrowG.scale(1,.18,1);
+    const nA=Math.floor(curveLen/46);
+    const arrows=new THREE.InstancedMesh(arrowG,
+      new THREE.MeshBasicMaterial({color:0xffd93b,transparent:true,opacity:.85}),nA);
+    for(let i=0;i<nA;i++){ const t=.03+(i/nA)*.94;
+      curve.getPointAt(t,V); curve.getTangentAt(t,T);
+      dummy.position.set(V.x,.22,V.z); dummy.rotation.set(0,Math.atan2(T.x,T.z),0);
+      dummy.scale.setScalar(1); dummy.updateMatrix(); arrows.setMatrixAt(i,dummy.matrix); }
+    scene.add(arrows); }
+  // checkered start line + finish line
+  const checker=makeTex((x,s)=>{ const n=8,q=s/n;
+    for(let i=0;i<n;i++)for(let j=0;j<2;j++){ x.fillStyle=(i+j)%2?'#111':'#fff'; x.fillRect(i*q,j*s/2,q,s/2);} },256,1);
+  checker.repeat.set(6,1);
+  [[.009],[.993]].forEach(([t])=>{ curve.getPointAt(t,V); curve.getTangentAt(t,T);
+    const line=new THREE.Mesh(new THREE.PlaneGeometry(22,3.4),
+      new THREE.MeshBasicMaterial({map:checker}));
+    line.rotation.x=-Math.PI/2; line.rotateOnWorldAxis(new THREE.Vector3(0,1,0),Math.atan2(T.x,T.z)+Math.PI);
+    line.position.set(V.x,.18,V.z); line.userData.t=t; scene.add(line); scenery.push(line); });
+
   // coins (instanced, spin in loop)
   coins=[];
   const coinGeo=new THREE.CylinderGeometry(.85,.85,.18,18);
@@ -156,7 +281,7 @@ function buildTrack(level,map){
     const t=.12+ (i/nO)*.78, lat=(i%2?1:-1)*(5+Math.random()*4);
     curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
     const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),rockMat);
-    rock.position.set(V.x+N.x*lat,.5,V.z+N.z*lat); rock.castShadow=true; scene.add(rock);
+    rock.position.set(V.x+N.x*lat,.5,V.z+N.z*lat); rock.castShadow=true; rock.userData.t=t; scene.add(rock); scenery.push(rock);
     obstacles.push({t,lat,hit:false});
   }
   // ramps
@@ -187,6 +312,7 @@ function placeRacer(r){
 export function initRace(canvas,hudCb,finishCb){
   onHud=hudCb; onFinish=finishCb;
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
   applyGraphics();
   camera=new THREE.PerspectiveCamera(62,1,.1,1400);
   window.addEventListener('resize',resize); resize();
@@ -221,6 +347,12 @@ export function startRace(level){
   cancelAnimationFrame(raf);
   const map=CONFIG.maps[(level-1)%CONFIG.maps.length];
   scene=new THREE.Scene(); scene.background=new THREE.Color(map.sky);
+  const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,20,12),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,fog:false,
+    uniforms:{top:{value:new THREE.Color(map.sky)},bot:{value:new THREE.Color(0xeaf7ff)}},
+    vertexShader:'varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform vec3 top; uniform vec3 bot; varying vec3 vP; void main(){float h=clamp(normalize(vP).y*1.6+.25,0.0,1.0); gl_FragColor=vec4(mix(bot,top,h),1.0);}'}));
+  skyDome.position.z=-400; scene.add(skyDome);
   scene.fog=new THREE.Fog(map.fog,140,720);
   camera.fov=62; camera.updateProjectionMatrix();
   scene.add(new THREE.HemisphereLight(0xcfefff,0x1a5f7a,map.hemiI));
@@ -234,7 +366,7 @@ export function startRace(level){
   racers=[];
   const playerColor=CONFIG.colors.find(c=>c.id===save.selectedColor)||CONFIG.colors[0];
   const mk=(name,colorHex,isPlayer,i)=>({
-    name,isPlayer,t:.004+ (i%2)*.0022,lat:(i-3.5)*2.6,speed:0,
+    name,isPlayer,t:.010-Math.floor(i/3)*.0045,lat:((i%3)-1)*4.4,speed:0,
     skill:isPlayer?1:(0.93+Math.random()*.13),phase:Math.random()*6.28,
     obj:jetSki(colorHex),jump:0,lean:0,finished:false,finishTime:0,colorCss:'#'+colorHex.toString(16).padStart(6,'0'),
     wob:Math.random()*6.28,
@@ -379,10 +511,12 @@ function loop(){
     const pos=water.geometry.attributes.position, base=water.userData.base, tt=state.time;
     for(let i=0;i<pos.count;i++){
       const x=base[i*3],y=base[i*3+1];
-      pos.array[i*3+2]=Math.sin(x*.06+tt*1.7)*.35+Math.cos(y*.05+tt*1.3)*.35;
+      pos.array[i*3+2]=Math.sin(x*.10+tt*2.0)*.42+Math.cos(y*.08+tt*1.5)*.42+Math.sin((x+y)*.045+tt)*.30;
     }
     pos.needsUpdate=true;
   }
+  // streaming: only scenery near the player is shown/loaded, far parts stay hidden
+  for(const o of scenery) o.visible=Math.abs(o.userData.t-p.t)<0.22;
   updateCoins(state.time);
   updateCamera();
   if(onHud)onHud(hudData());
