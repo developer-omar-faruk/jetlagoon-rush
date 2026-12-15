@@ -59,7 +59,7 @@ function scrMenu(){
        <button class="btn2 blue" data-go="levels">🚩 LEVELS</button>
        <button class="btn2 gold" data-go="shop">🛒 SHOP</button>
        <button class="btn2 blue" data-go="garage">🔧 GARAGE</button>
-       <button class="btn2 gold" data-go="daily">🎁 REWARDS</button>
+       <button class="btn2 gold" data-go="rewards">🎁 REWARDS</button>
      </div>
      <div class="grid3">
        <button class="btn2 blue small" data-go="daily">🎁<span>DAILY REWARD</span></button>
@@ -175,6 +175,23 @@ function scrDaily(){
        <button class="btn2 blue" data-go="menu">◀ BACK</button>
        <button class="btn2 gold big" data-act="claimDaily" ${canClaim?'':'disabled'}>🎁 ${canClaim?'CLAIM':'CLAIMED ✓'}</button>
      </div>
+   </section>`));
+}
+function scrRewards(){
+  const {canClaim,dayIndex}=dailyState();
+  const dr=CONFIG.dailyRewards[dayIndex];
+  const card=(ic,title,body,btn)=>`<article class="rew-card"><div class="rew-ic">${ic}</div><h3>${title}</h3><p>${body}</p>${btn}</article>`;
+  show(page('bg-sea.webp',`${topbar('menu')}
+   <section class="panel2 rewards-panel2"><div class="rew-title">🎁 REWARDS</div>
+     <div class="rew-grid">
+       ${card('🎁','DAILY REWARD',`Day ${dayIndex+1}: <b>${dr.coins} COINS${dr.gems?` + ${dr.gems} GEMS`:''}</b>`,
+         `<button class="btn2 gold" data-go="daily">${canClaim?'CLAIM NOW':'CLAIMED ✓'}</button>`)}
+       ${card('🏆','RACE REWARDS',`1st <b>${CONFIG.coinsPerPosition[0]} COINS</b> · 2nd <b>${CONFIG.coinsPerPosition[1]}</b> · 3rd <b>${CONFIG.coinsPerPosition[2]}</b><br>Top 3: 1 GEM every ${CONFIG.gemsTop3Every} races`,
+         `<button class="btn2 teal" data-go="levels">▶ PLAY RACE</button>`)}
+       ${card('⭐','POINTS & LEVEL',`You have <b>${fmt(save.points)} POINTS</b> · Level <b>${save.playerLevel}</b><br>Win races to earn more points`,
+         `<button class="btn2 blue" data-go="profile">👤 MY PROFILE</button>`)}
+     </div>
+     <div class="btn-row"><button class="btn2 blue" data-go="menu">◀ BACK</button></div>
    </section>`));
 }
 function scrProfile(){
@@ -376,7 +393,7 @@ const actions={
 
 function render(){
   ({loading:scrLoading,menu:scrMenu,levels:scrLevels,racemap:scrRaceMap,shop:scrShop,
-    garage:scrGarage,daily:scrDaily,profile:scrProfile,settings:scrSettings}[screen]||scrMenu)();
+    garage:scrGarage,daily:scrDaily,rewards:scrRewards,profile:scrProfile,settings:scrSettings}[screen]||scrMenu)();
 }
 initRace(canvas,onHud,onFinish);
 render();
