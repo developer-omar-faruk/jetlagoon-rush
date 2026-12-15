@@ -569,6 +569,3 @@ html,body,#app,.btn2,.btn,.tbtn,.pause-btn{font-family:'Fredoka',"Arial Rounded 
 .controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:1vmin 3vmin;font-size:2.4vmin;text-align:left}
 .controls-grid b{color:#ffd23f}
 
-/* controls beside loader */
-.race-loader{gap:3vmin}
-.controls-box{margin-top:0}

@@ -316,14 +316,22 @@ function beginRace(){
   const loader=document.createElement('div');
   loader.className='race-loader';
   const firstRace=!window.__controlsShown; window.__controlsShown=true;
-  loader.innerHTML='<div class="race-loader-box"><div class="race-spinner"></div><div class="race-loader-txt">LOADING RACE...</div><div class="race-loader-bar"><i></i></div></div>'+(firstRace?'<div class="controls-box"><div class="controls-title">🎮 CONTROLS</div><div class="controls-grid"><span><b>W / ↑</b> Gas</span><span><b>S / ↓</b> Brake</span><span><b>A D / ← →</b> Steer</span><span><b>F</b> NOS Boost</span><span><b>C</b> Camera</span><span><b>T</b> Look Back</span><span><b>R</b> Reset</span><span><b>Touch</b> Buttons</span></div></div>':'');
+  loader.innerHTML='<div class="race-loader-box"><div class="race-spinner"></div><div class="race-loader-txt">LOADING RACE...</div><div class="race-loader-bar"><i></i></div></div>';
   app.appendChild(loader);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  const start=()=>{
     screen='race'; canvas.style.display='block'; buildHud(); pauseShown=false;
     const t0=Date.now(); const hide=()=>{const wait=firstRace?Math.max(0,3000-(Date.now()-t0)):0; setTimeout(()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);},wait);};
     window.addEventListener('race-first-frame',hide,{once:true});
     setTimeout(()=>{window.removeEventListener('race-first-frame',hide);if(loader.isConnected)hide();},9000);
     startMusic('race'); startRace(selectedLevel,raceTheme);
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(firstRace){
+      setTimeout(()=>{
+        loader.querySelector('.race-loader-box').innerHTML='<div class="controls-box"><div class="controls-title">🎮 CONTROLS</div><div class="controls-grid"><span><b>W / ↑</b> Gas</span><span><b>S / ↓</b> Brake</span><span><b>A D / ← →</b> Steer</span><span><b>F</b> NOS Boost</span><span><b>C</b> Camera</span><span><b>T</b> Look Back</span><span><b>R</b> Reset</span><span><b>Touch</b> Buttons</span></div></div>';
+        start();
+      },900);
+    } else start();
   }));
 }
 function onFinish(res){
