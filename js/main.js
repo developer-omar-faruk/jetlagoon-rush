@@ -284,12 +284,12 @@ function onHud(h){
   if(!h.paused&&pauseShown){ pauseShown=false; const o=el('pauseOverlay'); if(o)o.innerHTML=''; }
 }
 function showPause(){
-  el('pauseOverlay').innerHTML=`<div style="position:absolute;inset:0;background:rgba(2,30,70,.55);display:flex;align-items:center;justify-content:center;pointer-events:auto">
-    <div class="panel" style="padding:3.4vmin;display:flex;flex-direction:column;gap:1.8vmin;width:44vmin;text-align:center">
-      <div class="title">⏸ PAUSED</div>
-      <button class="btn teal" style="font-size:3.6vmin" id="pResume">▶ RESUME</button>
-      <button class="btn gold" id="pRestart">↻ RESTART</button>
-      <button class="btn" id="pHome">🏠 HOME</button>
+  el('pauseOverlay').innerHTML=`<div class="pause-wrap">
+    <div class="pause-panel">
+      <div class="pause-title">⏸ PAUSED</div>
+      <button class="pause-btn" id="pResume">▶ RESUME</button>
+      <button class="pause-btn" id="pRestart">↻ RESTART</button>
+      <button class="pause-btn quit" id="pHome">🏠 HOME</button>
     </div></div>`;
   el('pResume').onclick=()=>togglePause(false);
   el('pRestart').onclick=()=>{pauseShown=false;beginRace();};

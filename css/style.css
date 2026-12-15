@@ -368,18 +368,19 @@ input[type=range]{cursor:pointer}
 .today-tag{position:absolute;top:-2.6vmin;left:50%;transform:translateX(-50%);background:#e53935;color:#fff;
  font-size:2vmin;font-weight:900;padding:.4vmin 1.6vmin;border-radius:1.2vmin;border:.35vmin solid #fff}
 .btn-row{display:flex;gap:2.4vmin;justify-content:center;align-items:center;margin-top:2vmin;position:relative;z-index:10}
-.profile-panel2{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);width:64%;
- display:flex;flex-direction:column;align-items:center;gap:1.8vmin;z-index:10}
-.profile-rider{width:30vmin;border-radius:2.6vmin;border:.5vmin solid #f5b301}
+.profile-panel2{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:64%;max-height:94dvh;
+ display:flex;flex-direction:column;align-items:center;gap:1.1vmin;z-index:10}
+.profile-panel2 .title-img{height:9vmin}
+.profile-rider{width:20vmin;border-radius:2.6vmin;border:.5vmin solid #f5b301}
 .level-badge{background:linear-gradient(180deg,#4ff2e2,#0bb5a6);border:.5vmin solid #eafffb;
- border-radius:999px;font-size:3.6vmin;font-weight:900;padding:1.2vmin 4vmin;
+ border-radius:999px;font-size:3.2vmin;font-weight:900;padding:.8vmin 3.6vmin;
  box-shadow:0 .8vmin 0 #00798c;text-shadow:0 .3vmin .5vmin rgba(0,60,60,.5)}
-.stat-grid2{display:grid;grid-template-columns:repeat(3,1fr);gap:2vmin;width:100%}
+.stat-grid2{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4vmin;width:100%}
 .stat2{background:rgba(4,32,74,.75);border:.45vmin solid rgba(139,233,255,.5);border-radius:2.2vmin;
- padding:1.6vmin;text-align:center;display:flex;flex-direction:column;gap:.4vmin;
+ padding:1vmin;text-align:center;display:flex;flex-direction:column;gap:.2vmin;
  box-shadow:inset 0 .45vmin 0 rgba(255,255,255,.22)}
-.stat2 span{font-size:3.6vmin}.stat2 small{font-size:2vmin;font-weight:900;letter-spacing:.14em;color:#bfe9ff}
-.stat2 b{font-size:3.8vmin;color:#8be9ff}
+.stat2 span{font-size:3vmin}.stat2 small{font-size:2vmin;font-weight:900;letter-spacing:.14em;color:#bfe9ff}
+.stat2 b{font-size:3.3vmin;color:#8be9ff}
 .settings-panel2{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:62%;
  display:flex;flex-direction:column;gap:2.4vmin;z-index:10}
 .set-row2{display:grid;grid-template-columns:22vmin 1fr auto;align-items:center;gap:2.4vmin}
@@ -446,3 +447,17 @@ input[type=range]{cursor:pointer}
  .tbtn,#gasBtn,#brakeBtn{width:11vmin;height:11vmin;font-size:5vmin}
 }
 .menu-panel2{background-image:var(--menu-panel-bg);background-size:100% 100%;border:none;outline:none;border-radius:3.4vmin;padding:13vmin 12vmin 7.4vmin 10vmin;box-shadow:none;filter:drop-shadow(0 1.8vmin 2.2vmin rgba(0,40,90,.45))}
+
+/* pause menu: CSS panel, no image */
+.pause-wrap{position:absolute;inset:0;background:rgba(2,30,70,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:30}
+.pause-panel{width:min(56vmin,88vw);padding:4.5vmin 5vmin 4vmin;text-align:center;display:flex;flex-direction:column;gap:1.8vmin;
+ background:linear-gradient(180deg,rgba(16,84,150,.92),rgba(6,42,96,.95));border:.55vmin solid rgba(160,220,255,.85);border-radius:4vmin;
+ box-shadow:0 2.4vmin 5vmin rgba(0,20,60,.55),inset 0 .6vmin 0 rgba(255,255,255,.35),inset 0 -1.4vmin 2.4vmin rgba(0,30,80,.45)}
+.pause-title{font-size:6.4vmin;font-weight:900;letter-spacing:.04em;color:#eaf7ff;margin-bottom:1vmin;
+ text-shadow:0 .5vmin 0 #0b5fa5,0 1vmin 1.6vmin rgba(0,30,80,.6)}
+.pause-btn{font-family:inherit;font-size:3.4vmin;font-weight:900;color:#fff;cursor:pointer;padding:1.7vmin 3vmin;border-radius:999px;
+ border:.45vmin solid rgba(220,245,255,.9);background:linear-gradient(180deg,#5fc9f5 0%,#1d9be0 45%,#0f74c4 100%);
+ box-shadow:0 .8vmin 0 #0a4d86,0 1.4vmin 2.4vmin rgba(0,20,60,.45),inset 0 .5vmin 0 rgba(255,255,255,.65);
+ text-shadow:0 .3vmin .5vmin rgba(0,40,90,.55);transition:transform .08s}
+.pause-btn:active{transform:translateY(.5vmin);box-shadow:0 .3vmin 0 #0a4d86,inset 0 .4vmin 1vmin rgba(0,40,90,.4)}
+.pause-btn.quit{background:linear-gradient(180deg,#ff9d7a 0%,#f4633a 50%,#d63c1e 100%);box-shadow:0 .8vmin 0 #8f2410,0 1.4vmin 2.4vmin rgba(0,20,60,.45),inset 0 .5vmin 0 rgba(255,255,255,.6)}
