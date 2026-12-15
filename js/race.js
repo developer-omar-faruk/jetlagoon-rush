@@ -843,17 +843,18 @@ function jetSki(colorHex){
   add(new T.SphereGeometry(1,16,12),rubber,0,.71,2.93,.11,.07,.10);                      // bow bumper
   add(new T.BoxGeometry(.90,.10,.16),dark,0,.56,-2.12);                                    // rear bumper
   add(new T.CylinderGeometry(.21,.24,.24,20),metal,0,.21,-2.30,1,1,1,Math.PI/2);
-  // electric jet fan (duct + 7 blades + hub); spun by jetSki.update()
+  // electric jet fan (duct + 3-blade propeller + hub); spun by jetSki.update()
   const duct=std({color:0x1b222c,roughness:.45,metalness:.4,side:T.DoubleSide,envMapIntensity:.9});
   const fanM=std({color:colorHex,roughness:.3,metalness:.45,envMapIntensity:1.1,side:T.DoubleSide});   // blades follow boat colour
   const hubM=std({color:cD,roughness:.3,metalness:.5,envMapIntensity:1.1});
   add(new T.CylinderGeometry(.34,.34,.26,28,1,true),duct,0,-.01,-2.36,1,1,1,Math.PI/2);
   add(new T.TorusGeometry(.345,.03,10,32),paintPlain,0,-.01,-2.49);
-  for(let k=0;k<3;k++)add(new T.BoxGeometry(.02,.64,.02),dark,0,-.01,-2.47,1,1,1,0,0,k*Math.PI/3);   // grille
   const fan=new T.Group();fan.position.set(0,-.01,-2.40);deck.add(fan);
-  {const hub=new T.Mesh(new T.CylinderGeometry(.08,.1,.16,16),hubM);hub.rotation.x=Math.PI/2;fan.add(hub);
-   for(let k=0;k<7;k++){const pv=new T.Group();pv.rotation.z=k/7*Math.PI*2;
-     const bl=new T.Mesh(new T.BoxGeometry(.11,.25,.014),fanM);bl.position.y=.19;bl.rotation.y=.55;pv.add(bl);fan.add(pv);}}          // jet nozzle
+  {const hub=new T.Mesh(new T.CylinderGeometry(.11,.13,.22,20),hubM);hub.rotation.x=Math.PI/2;fan.add(hub);
+   const cap=new T.Mesh(new T.CylinderGeometry(.055,.055,.05,12),metal);cap.rotation.x=Math.PI/2;cap.position.z=-.12;fan.add(cap);
+   for(let k=0;k<3;k++){const pv=new T.Group();pv.rotation.z=k/3*Math.PI*2;                    // 3 wide propeller blades
+     const bl=new T.Mesh(new T.SphereGeometry(1,18,10),fanM);bl.scale.set(.125,.16,.014);
+     bl.position.y=.18;bl.rotation.set(.12,.62,0);pv.add(bl);fan.add(pv);}}          // jet nozzle
   add(new T.CylinderGeometry(.06,.07,.42,10),dark,0,1.12,.50,1,1,1,.42);                   // steering column
   add(new T.CylinderGeometry(.05,.05,1.17,12),rubber,0,1.28,.46,1,1,1,0,0,Math.PI/2);    // handlebar
 
@@ -926,7 +927,7 @@ function jetSki(colorHex){
 // update() also animates the spray points, so remove any old spray animation from placeRacer.
 jetSki.update=function(g,dt,on){
   const u=g.userData;if(!u||!u.fan)return;
-  const MAX=32;
+  const MAX=20;   // fan speed in rad/s (was 32). Lower = slower rotation
   u.spin+=((on?MAX:0)-u.spin)*Math.min(1,dt*(on?2.5:1.2));
   if(!on&&u.spin<.3)u.spin=0;
   const p=u.power=u.spin/MAX;
