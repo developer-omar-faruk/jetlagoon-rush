@@ -35,12 +35,13 @@ export const sfx={
   go:()=>{tone(880,0.4,'square',0.13);noise(0.3,0.08,0,1000);},
 };
 // Music: Trap Music Pack by Janevo (free for commercial games)
-let track=null;
+let track=null; const tracks={};
 export function startMusic(m='menu'){
-  mode=m; stopMusic();
-  track=new Audio(m==='race'?MUSIC_RACE:MUSIC_MENU);
-  track.loop=true; track.volume=(save.settings.music/100)*0.7;
+  if(mode===m&&track&&!track.paused){track.volume=(save.settings.music/100)*0.5;return;}
+  mode=m; if(track)track.pause();
+  if(!tracks[m]){tracks[m]=new Audio(m==='race'?MUSIC_RACE:MUSIC_MENU);tracks[m].loop=true;}
+  track=tracks[m]; track.volume=(save.settings.music/100)*0.5;
   if(unlocked&&save.settings.music>0)track.play().catch(()=>{});
 }
-export function stopMusic(){ if(track){track.pause();track=null;} if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
+export function stopMusic(){ if(track)track.pause(); if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
 export function vibrate(ms=40){ if(save.settings.vibration && navigator.vibrate) navigator.vibrate(ms); }
