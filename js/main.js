@@ -313,8 +313,16 @@ function showPause(){
   el('pHome').onclick=()=>{pauseShown=false;stopRace();go('menu');};
 }
 function beginRace(){
-  screen='race'; canvas.style.display='block'; buildHud(); pauseShown=false;
-  startRace(selectedLevel);
+  const app=document.getElementById('app');
+  const loader=document.createElement('div');
+  loader.className='race-loader';
+  loader.innerHTML='<div class="race-loader-box"><div class="race-spinner"></div><div class="race-loader-txt">LOADING RACE...</div><div class="race-loader-bar"><i></i></div></div>';
+  app.appendChild(loader);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    screen='race'; canvas.style.display='block'; buildHud(); pauseShown=false;
+    startRace(selectedLevel);
+    setTimeout(()=>loader.remove(),900);
+  }));
 }
 function onFinish(res){
   const pos=res.position;
