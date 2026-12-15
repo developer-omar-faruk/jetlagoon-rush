@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { save, loadSave, persist, resetSave, levelFromPoints } from './save.js';
-import { sfx, startMusic, vibrate } from './audio.js';
+import { sfx, startMusic, stopMusic, vibrate } from './audio.js';
 import { ASSETS } from './assets.js';
 import { initRace, startRace, togglePause, stopRace, setTouchInput, applyGraphics } from './race.js';
 
@@ -34,7 +34,7 @@ const pill=(icon,label,val,cls='')=>`<div class="pill2 ${cls}"><span class="pill
   <span class="pill-tx"><small>${label}</small><b>${val}</b></span></div>`;
 const topbar=(backTo)=>`<header class="topbar2">
   ${backTo?`<button class="btn2 back" data-go="${backTo}">◀ BACK</button>`:pill('🪙','COINS',fmt(save.coins),'gold')}
-  <div class="top-right">${backTo?pill('🪙','COINS',fmt(save.coins),'gold'):''}${pill('💎','GEMS',fmt(save.gems),'cyan')}</div>
+  <div class="top-right">${backTo?pill('🪙','COINS',fmt(save.coins),'gold'):''}${pill('💎','GEMS',fmt(save.gems),'cyan')}<button class="sound-btn" data-act="soundToggle" aria-label="Sound on/off">${save.settings.music>0||save.settings.sound>0?'🔊':'🔇'}</button></div>
 </header>`;
 const title2=t=>`<h1 class="title2">${t}</h1>`;
 const titleImg=(name,alt)=>`<img class="title-img" src="${ASSETS['title-'+name+'.webp']}" alt="${alt}">`;
@@ -386,6 +386,10 @@ const actions={
   fullscreen(){ const d=document.documentElement;
     if(document.fullscreenElement)document.exitFullscreen();
     else if(d.requestFullscreen)d.requestFullscreen().catch(()=>toast('Fullscreen not available here')); },
+  soundToggle(){ const on=save.settings.music>0||save.settings.sound>0;
+    if(on){save.settings.music=0;save.settings.sound=0;stopMusic();}
+    else{save.settings.music=70;save.settings.sound=50;musicStarted=true;startMusic('menu');}
+    persist(); render(); },
   raceMap(){ go('racemap'); },
   startRace(){ sfx.click(); beginRace(); },
   replay(){ sfx.click(); beginRace(); },

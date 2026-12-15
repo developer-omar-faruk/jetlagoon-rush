@@ -569,3 +569,6 @@ html,body,#app,.btn2,.btn,.tbtn,.pause-btn{font-family:'Fredoka',"Arial Rounded 
 .controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:1vmin 3vmin;font-size:2.4vmin;text-align:left}
 .controls-grid b{color:#ffd23f}
 
+/* sound toggle beside gems */
+.sound-btn{width:7vmin;height:7vmin;border-radius:50%;border:.45vmin solid #4fc3f7;background:linear-gradient(180deg,#0d3f7d,#082c5c);color:#fff;font-size:3.4vmin;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 .6vmin 1.2vmin rgba(0,20,60,.45)}
+.sound-btn:active{transform:scale(.94)}
