@@ -445,3 +445,4 @@ input[type=range]{cursor:pointer}
 @media (hover:hover) and (pointer:fine){
  .tbtn,#gasBtn,#brakeBtn{width:11vmin;height:11vmin;font-size:5vmin}
 }
+.menu-panel2{background-image:var(--menu-panel-bg);background-size:100% 100%;border:none;outline:none;border-radius:3.4vmin;padding:13vmin 13vmin 7.4vmin 10vmin;box-shadow:none;filter:drop-shadow(0 1.8vmin 2.2vmin rgba(0,40,90,.45))}
