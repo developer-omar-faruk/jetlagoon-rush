@@ -461,3 +461,15 @@ input[type=range]{cursor:pointer}
  text-shadow:0 .3vmin .5vmin rgba(0,40,90,.55);transition:transform .08s}
 .pause-btn:active{transform:translateY(.5vmin);box-shadow:0 .3vmin 0 #0a4d86,inset 0 .4vmin 1vmin rgba(0,40,90,.4)}
 .pause-btn.quit{background:linear-gradient(180deg,#ff9d7a 0%,#f4633a 50%,#d63c1e 100%);box-shadow:0 .8vmin 0 #8f2410,0 1.4vmin 2.4vmin rgba(0,20,60,.45),inset 0 .5vmin 0 rgba(255,255,255,.6)}
+
+/* shop + settings fit fix */
+.shop-panel2{top:17.5%;padding:1.8vmin 3vmin 1.4vmin}
+.shop-sub{font-size:2.4vmin;margin:0 0 1.4vmin}
+.card2{padding:1.4vmin 1.6vmin;gap:.8vmin}
+.card2 h3{font-size:3.3vmin}
+.card2 img{width:86%;margin:0 auto}
+.price2{font-size:3vmin}
+.settings-panel2{top:52%;gap:1.7vmin;padding:3.4vmin 4.6vmin}
+.settings-panel2 .title-img{height:9.5vmin}
+.set-row2 label{font-size:2.9vmin}
+.seg2 .btn2{padding:1.1vmin .6vmin}
