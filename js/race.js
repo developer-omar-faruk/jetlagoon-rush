@@ -1009,7 +1009,7 @@ export function startRace(level){
   scene.add(new THREE.HemisphereLight(0xcfefff,0x1a5f7a,map.hemiI));
   const sun=new THREE.DirectionalLight(map.sun,map.sunI);
   sun.position.set(80,140,60); sun.castShadow=save.settings.graphics!=='low';
-  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.mapSize.set(save.settings.graphics==='high'?1024:512,save.settings.graphics==='high'?1024:512);
   sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
   sun.shadow.camera.far=420; scene.add(sun); scene.add(sun.target);
   buildTrack(level,map);
