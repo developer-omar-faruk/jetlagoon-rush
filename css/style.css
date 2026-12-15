@@ -564,3 +564,9 @@ html,body,#app,.btn2,.btn,.tbtn,.pause-btn{font-family:'Fredoka',"Arial Rounded 
 /* loader no background */
 .race-loader{background:transparent;backdrop-filter:none}
 .race-loader-box{background:transparent;border:none;box-shadow:none}
+
+/* controls box first race */
+.controls-box{margin-top:1vmin;background:rgba(7,45,100,.88);border:.4vmin solid rgba(140,220,255,.9);border-radius:3vmin;padding:2.5vmin 3.5vmin;color:#fff}
+.controls-title{font-size:3.4vmin;font-weight:900;margin-bottom:1.5vmin}
+.controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:1vmin 3vmin;font-size:2.4vmin;text-align:left}
+.controls-grid b{color:#ffd23f}
