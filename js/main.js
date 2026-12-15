@@ -244,15 +244,13 @@ function buildHud(){
   app.style.display='block';
   app.innerHTML=`<div id="hud">
     <div class="hud-pill" id="hudPos"><small>🏁 POSITION</small><b id="hPos">8/8</b></div>
-    <div class="hud-pill" id="hudMid">LEVEL ${selectedLevel} &nbsp;🕐 <span id="hTime">00:00</span></div>
+    <div class="hud-pill" id="hudMid">LEVEL ${selectedLevel} &nbsp;🕐 <span id="hTime">00:00</span> &nbsp;·&nbsp; <span id="hSpeed">0</span> KM/H</div>
     <div class="hud-pill" id="hudCoins"><button id="pauseBtn" class="btn" style="font-size:2.6vmin;padding:.6vmin 1.6vmin">⏸</button> 🪙 COINS <b id="hCoins">+0</b></div>
     <div id="hudMap"><div style="text-align:center;font-size:2.2vmin">MAP &nbsp;🏁 FINISH</div>
       <canvas id="miniMap" width="340" height="190"></canvas><div id="hudTurn">STRAIGHT ⬆</div></div>
     <div id="hudMsg"></div><div id="hudCount"></div>
-    <div class="touch left"><button class="tbtn" id="boostBtn" style="font-size:3.4vmin">⚡ NOS</button><div class="steer-row"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div></div>
-    <div class="touch right"><button class="tbtn" id="gasBtn">▲</button><button class="tbtn" id="brakeBtn">▼</button>
-      <div id="boostBar"><i id="boostFill" style="width:55%"></i></div>
-      <div id="speedo"><span id="hSpeed">0</span> KM/H</div></div>
+    <div class="touch left"><button class="tbtn" id="boostBtn">⚡</button><div id="boostBar"><i id="boostFill" style="width:55%"></i></div><div class="steer-row"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div></div>
+    <div class="touch right"><button class="tbtn" id="gasBtn">▲</button><button class="tbtn" id="brakeBtn">▼</button></div>
     <div id="pauseOverlay"></div>
   </div>`;
   hudEls={pos:el('hPos'),time:el('hTime'),coins:el('hCoins'),turn:el('hudTurn'),msg:el('hudMsg'),
