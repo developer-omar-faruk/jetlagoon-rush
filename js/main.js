@@ -16,11 +16,11 @@ const colorOf=id=>CONFIG.colors.find(c=>c.id===id)||CONFIG.colors[0];
 let raceTheme=Math.floor(Math.random()*CONFIG.maps.length);
 const mapOf=()=>CONFIG.maps[raceTheme];
 
-document.addEventListener('pointerdown',()=>{ if(!musicStarted){musicStarted=true;startMusic();} });
+document.addEventListener('pointerdown',()=>{ if(!musicStarted){musicStarted=true;startMusic(screen==='race'?'race':'menu');} });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function toast(msg){ const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400); }
 function show(html){ canvas.style.display='none'; app.style.display='block'; app.innerHTML=html; bind(); }
-function go(s){ screen=s; sfx.click(); render(); }
+function go(s){ screen=s; sfx.click(); if(musicStarted)startMusic('menu'); render(); }
 function bind(){
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   app.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>actions[b.dataset.act](b));
@@ -323,7 +323,7 @@ function beginRace(){
     const hide=()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);};
     window.addEventListener('race-first-frame',hide,{once:true});
     setTimeout(()=>{window.removeEventListener('race-first-frame',hide);if(loader.isConnected)hide();},6000);
-    startRace(selectedLevel,raceTheme);
+    startMusic('race'); startRace(selectedLevel,raceTheme);
   }));
 }
 function onFinish(res){
