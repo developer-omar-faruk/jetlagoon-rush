@@ -45,3 +45,10 @@ export function startMusic(m='menu'){
 }
 export function stopMusic(){ if(track)track.pause(); if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
 export function vibrate(ms=40){ if(save.settings.vibration && navigator.vibrate) navigator.vibrate(ms); }
+
+let wasPlaying=false;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){wasPlaying=!!(track&&!track.paused);if(track)track.pause();}
+  else if(wasPlaying&&track&&save.settings.music>0){track.play().catch(()=>{});wasPlaying=false;}
+});
+window.addEventListener('pagehide',()=>{if(track)track.pause();});
