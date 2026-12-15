@@ -529,3 +529,13 @@ input[type=range]{cursor:pointer}
 .touch.left{left:4vmin}.touch.right{right:4vmin}
 
 .race-loader{transition:opacity .25s}
+
+/* simple gradient buttons, no inner shape */
+.tbtn{background:linear-gradient(180deg,#2b6cb0,#123a7d);box-shadow:0 1vmin 2vmin rgba(0,20,60,.45)}
+.tbtn:active{background:linear-gradient(180deg,#00c2d1,#00879b);box-shadow:0 .4vmin 1vmin rgba(0,20,60,.45)}
+#boostBtn{background:linear-gradient(180deg,#ffd54f,#f5a301)}
+
+/* menu buttons: gradient only, no inner shape */
+.btn2::after{display:none}
+.btn2{box-shadow:0 .8vmin 1.6vmin rgba(0,20,60,.4)}
+.btn2:active{box-shadow:0 .3vmin .8vmin rgba(0,20,60,.4)}
