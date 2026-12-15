@@ -946,7 +946,7 @@ function placeRacer(r){
   const t=Math.min(r.t,1);
   curve.getPointAt(t,V); curve.getTangentAt(t,T); N.set(-T.z,0,T.x);
   const bob=Math.sin(state.time*6+r.phase)*.14;
-  const jump=r.jump>0?Math.sin((1-r.jump)*Math.PI)*5.2:0;
+  const jump=r.jump>0?Math.sin((1-r.jump)*Math.PI)*8.5:0;
   r.obj.position.set(V.x+N.x*r.lat,.25+bob+jump,V.z+N.z*r.lat);
   r.obj.rotation.y=Math.atan2(T.x,T.z);
   r.obj.rotation.z=THREE.MathUtils.lerp(r.obj.rotation.z,(r.lean||0),.12);
@@ -1119,9 +1119,9 @@ function loop(){
   p.lat=THREE.MathUtils.clamp(p.lat+steer*handling*Math.min(1,p.speed/14)*dt,-15.5,15.5);
   p.lean=THREE.MathUtils.lerp(p.lean,-steer*.42,.15);
   p.t+=p.speed*dt/curveLen;
-  if(p.jump>0)p.jump=Math.max(0,p.jump-dt*1.15);
+  if(p.jump>0)p.jump=Math.max(0,p.jump-dt*.85);
   // ramps -> jump + boost
-  jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.35);state.gateMsg='JUMP BUSTER! +BOOST';sfx.splash();vibrate(40);} });
+  jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.55);state.gateMsg='JUMP BUSTER! +BOOST';sfx.splash();vibrate(40);} });
   // coins
   coins.forEach(c=>{
     if(!c.taken&&Math.abs(c.t-p.t)*curveLen<3.2&&Math.abs(c.lat-p.lat)<2.6){
@@ -1156,7 +1156,7 @@ function loop(){
     r.lat=THREE.MathUtils.lerp(r.lat,wantLat,dt*.8);
     r.lean=THREE.MathUtils.lerp(r.lean,THREE.MathUtils.clamp((wantLat-r.lat)*-.06,-.4,.4),.1);
     jumps.forEach(j=>{ if(Math.abs(r.t-j.t)<.0016&&Math.abs(r.lat-j.lat)<j.halfW&&r.jump===0)r.jump=1; });
-    if(r.jump>0)r.jump=Math.max(0,r.jump-dt*1.15);
+    if(r.jump>0)r.jump=Math.max(0,r.jump-dt*.85);
     if(r.t>=1&&!r.finished){r.finished=true;r.finishTime=state.time;}
   });
   racers.forEach(placeRacer);
