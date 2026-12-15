@@ -1,7 +1,7 @@
 import {MUSIC_RACE} from './music-race.js';
 import {MUSIC_MENU} from './music-menu.js';
 import { save } from './save.js';
-let ctx=null, musicTimer=null, step=0, unlocked=false, mode='menu', engine=null;
+let ctx=null, musicTimer=null, step=0, unlocked=true, mode='menu', engine=null;
 window.addEventListener('pointerdown',()=>{unlocked=true;},{once:true});
 window.addEventListener('keydown',()=>{unlocked=true;},{once:true});
 function ac(){ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); if(ctx.state==='suspended') ctx.resume(); return ctx; }

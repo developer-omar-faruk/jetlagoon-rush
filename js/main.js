@@ -17,6 +17,7 @@ let raceTheme=Math.floor(Math.random()*CONFIG.maps.length);
 const mapOf=()=>CONFIG.maps[raceTheme];
 
 document.addEventListener('pointerdown',()=>{ if(!musicStarted){musicStarted=true;startMusic(screen==='race'?'race':'menu');} });
+musicStarted=true; startMusic('menu'); // autoplay on load
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function toast(msg){ const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400); }
 function show(html){ canvas.style.display='none'; app.style.display='block'; app.innerHTML=html; bind(); }
