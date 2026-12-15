@@ -994,10 +994,10 @@ export function applyGraphics(){
   resize();
 }
 
-export function startRace(level){
+export function startRace(level,themeIdx){
   cancelAnimationFrame(raf);
   window.__raceFirstFrame=false;
-  const map=CONFIG.maps[(level-1)%CONFIG.maps.length];
+  const map=CONFIG.maps[themeIdx??Math.floor(Math.random()*CONFIG.maps.length)];
   scene=new THREE.Scene(); scene.background=new THREE.Color(map.sky);
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,20,12),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,

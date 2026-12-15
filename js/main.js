@@ -13,7 +13,8 @@ let screen='loading', selectedLevel=Math.min(save.unlockedLevel,CONFIG.levels), 
 const fmt=n=>n.toLocaleString('en-US');
 const fmtTime=s=>{ if(s===null||s===undefined)return'--:--'; const m=Math.floor(s/60),ss=(s%60).toFixed(2).padStart(5,'0'); return `${String(m).padStart(2,'0')}:${ss}`; };
 const colorOf=id=>CONFIG.colors.find(c=>c.id===id)||CONFIG.colors[0];
-const mapOf=level=>CONFIG.maps[(level-1)%CONFIG.maps.length];
+let raceTheme=Math.floor(Math.random()*CONFIG.maps.length);
+const mapOf=()=>CONFIG.maps[raceTheme];
 
 document.addEventListener('pointerdown',()=>{ if(!musicStarted){musicStarted=true;startMusic();} });
 document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -95,7 +96,8 @@ function scrLevels(){
   });
 }
 function scrRaceMap(){
-  const m=mapOf(selectedLevel);
+  raceTheme=Math.floor(Math.random()*CONFIG.maps.length);
+  const m=mapOf();
   show(page('bg-sea.webp',`${topbar('levels')}
    <div class="panel2 center2 racemap-panel2">
      ${title2(`LEVEL ${selectedLevel} — ${m.name.toUpperCase()}`)}
@@ -321,7 +323,7 @@ function beginRace(){
     const hide=()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);};
     window.addEventListener('race-first-frame',hide,{once:true});
     setTimeout(()=>{window.removeEventListener('race-first-frame',hide);if(loader.isConnected)hide();},6000);
-    startRace(selectedLevel);
+    startRace(selectedLevel,raceTheme);
   }));
 }
 function onFinish(res){
