@@ -68,8 +68,7 @@ function scrMenu(){
        <button class="btn2 blue small" data-go="settings">⚙️<span>SETTINGS</span></button>
      </div>
      <div class="menu-info">⭐ Level ${save.playerLevel} · ${fmt(save.points)} Points · ${colorOf(save.selectedColor).name} Jet Ski</div>
-   </nav>
-   <button class="btn2 blue fs-btn" data-act="fullscreen">⛶ FULLSCREEN</button>`));
+   </nav>`));
 }
 const NODE_POS=[[10,84],[20,68],[12,47],[18,34],[27,52],[28,30],[39,33],[47,40],[54,52],[53,28],[62,62],[63,38]];
 function scrLevels(){
