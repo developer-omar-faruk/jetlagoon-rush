@@ -232,8 +232,8 @@ function buildHud(){
     <div id="hudMap"><div style="text-align:center;font-size:2.2vmin">MAP &nbsp;🏁 FINISH</div>
       <canvas id="miniMap" width="340" height="190"></canvas><div id="hudTurn">STRAIGHT ⬆</div></div>
     <div id="hudMsg"></div><div id="hudCount"></div>
-    <div class="touch left"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div>
-    <div class="touch right"><button class="tbtn" id="gasBtn">⬆ GAS</button><button class="tbtn" id="brakeBtn">⬇ BRAKE</button><button class="tbtn" id="boostBtn">⚡ NOS</button>
+    <div class="touch left"><button class="tbtn" id="boostBtn" style="font-size:3.4vmin">⚡ NOS</button><div class="steer-row"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div></div>
+    <div class="touch right"><button class="tbtn" id="gasBtn">▲</button><button class="tbtn" id="brakeBtn">▼</button>
       <div id="boostBar"><i id="boostFill" style="width:55%"></i></div>
       <div id="speedo"><span id="hSpeed">0</span> KM/H</div></div>
     <div id="pauseOverlay"></div>

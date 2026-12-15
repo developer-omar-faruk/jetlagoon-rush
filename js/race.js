@@ -468,13 +468,6 @@ function buildTrack(level,map){
     inst(tg2,new THREE.MeshStandardMaterial({color:0x5a3f28,roughness:1,flatShading:true}),LM.tTrunk);
     inst(_warp(new THREE.IcosahedronGeometry(1,1),.5,1.5,4),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),LM.tCan,true,LM.tCanC); }
 
-  // ---------- seagull flocks ----------
-  { const gullG=_gullG(), gullM=new THREE.MeshBasicMaterial({color:0xf2f4f8,side:THREE.DoubleSide});
-    for(let i=0;i<Math.round(8*LEN);i++){ const t=.04+R()*.92; at(t); const grp=new THREE.Group(); grp.userData.t=t;
-      const bx=V.x+(R()-.5)*120, bz=V.z+(R()-.5)*50, by=24+R()*16, hd=Math.atan2(T.x,T.z)+(R()-.5)*.8, nb=3+(R()*3|0);
-      for(let k=0;k<nb;k++){ const b=new THREE.Mesh(gullG,gullM); b.position.set(bx+(R()-.5)*14,by+(R()-.5)*5,bz+(R()-.5)*14);
-        b.rotation.set(0,hd+(R()-.5)*.4,(R()-.5)*.5); b.scale.setScalar(1.2+R()*.5); grp.add(b); }
-      scene.add(grp); scenery.push(grp); } }
 
   // ---------- checkpoint gates (+ banners) ----------
   gates=[];
