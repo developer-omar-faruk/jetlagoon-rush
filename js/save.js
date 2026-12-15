@@ -7,11 +7,11 @@ const defaults = () => ({
   selectedColor: 'blue', ownedColors: ['blue'],
   dailyRewardDay: 0, lastRewardDate: '',
   racesWon: 0, racesPlayed: 0, top3Finishes: 0,
-  settings: { music:70, sound:50, graphics:'medium', vibration:true },
+  settings: { music:35, sound:50, graphics:'medium', vibration:true },
 });
 export let save = defaults();
 export function loadSave(){
-  try { const raw = localStorage.getItem(KEY); if(raw) save = Object.assign(defaults(), JSON.parse(raw)); } catch(e){}
+  try { const raw = localStorage.getItem(KEY); if(raw){ save = Object.assign(defaults(), JSON.parse(raw)); if(save.settings.music===70&&!save.settings.music35){save.settings.music=35;} save.settings.music35=true; } } catch(e){}
   return save;
 }
 export function persist(){ try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} }

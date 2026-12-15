@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { save, loadSave, persist, resetSave, levelFromPoints } from './save.js';
-import { sfx, startMusic, stopMusic, vibrate } from './audio.js';
+import { sfx, startMusic, stopMusic, setMusicVolume, vibrate } from './audio.js';
 import { ASSETS } from './assets.js';
 import { initRace, startRace, togglePause, stopRace, setTouchInput, applyGraphics } from './race.js';
 
@@ -235,7 +235,7 @@ function scrSettings(){
      </div>
    </section>`));
   const m=document.getElementById('setMusic'),sd=document.getElementById('setSound');
-  m.oninput=()=>{save.settings.music=+m.value;document.getElementById('musicVal').textContent=m.value+'%';persist();};
+  m.oninput=()=>{save.settings.music=+m.value;document.getElementById('musicVal').textContent=m.value+'%';persist();setMusicVolume();};
   sd.oninput=()=>{save.settings.sound=+sd.value;document.getElementById('soundVal').textContent=sd.value+'%';persist();sfx.click();};
 }
 function maybeDailyPopup(){ if(dailyState().canClaim) setTimeout(()=>toast('🎁 Daily Reward available! Tap DAILY REWARD'),600); }
@@ -389,7 +389,7 @@ const actions={
     else if(d.requestFullscreen)d.requestFullscreen().catch(()=>toast('Fullscreen not available here')); },
   soundToggle(){ const on=save.settings.music>0||save.settings.sound>0;
     if(on){save.settings.music=0;save.settings.sound=0;stopMusic();}
-    else{save.settings.music=70;save.settings.sound=50;musicStarted=true;startMusic('menu');}
+    else{save.settings.music=35;save.settings.sound=50;musicStarted=true;startMusic('menu');}
     persist(); render(); },
   raceMap(){ go('racemap'); },
   startRace(){ sfx.click(); beginRace(); },

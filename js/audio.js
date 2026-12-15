@@ -37,10 +37,10 @@ export const sfx={
 // Music: Trap Music Pack by Janevo (free for commercial games)
 let track=null; const tracks={};
 export function startMusic(m='menu'){
-  if(mode===m&&track&&!track.paused){track.volume=(save.settings.music/100)*0.5;return;}
+  if(mode===m&&track&&!track.paused){track.volume=save.settings.music/100;return;}
   mode=m; if(track)track.pause();
   if(!tracks[m]){tracks[m]=new Audio(m==='race'?MUSIC_RACE:MUSIC_MENU);tracks[m].loop=true;}
-  track=tracks[m]; track.volume=(save.settings.music/100)*0.5;
+  track=tracks[m]; track.volume=save.settings.music/100;
   if(unlocked&&save.settings.music>0)track.play().catch(()=>{});
 }
 export function stopMusic(){ if(track)track.pause(); if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
@@ -52,3 +52,5 @@ document.addEventListener('visibilitychange',()=>{
   else if(wasPlaying&&track&&save.settings.music>0){track.play().catch(()=>{});wasPlaying=false;}
 });
 window.addEventListener('pagehide',()=>{if(track)track.pause();});
+
+export function setMusicVolume(){ if(track){track.volume=save.settings.music/100; if(save.settings.music>0&&track.paused)track.play().catch(()=>{}); if(save.settings.music===0)track.pause();} }
