@@ -562,8 +562,6 @@ html,body,#app,.btn2,.btn,.tbtn,.pause-btn{font-family:'Fredoka',"Arial Rounded 
 .menu-panel2 .btn2.play{animation:playBlink 1.1s ease-in-out infinite}
 
 /* loader no background */
-.race-loader{background:transparent;backdrop-filter:none}
-.race-loader-box{background:transparent;border:none;box-shadow:none}
 
 /* controls box first race */
 .controls-box{margin-top:1vmin;background:rgba(7,45,100,.88);border:.4vmin solid rgba(140,220,255,.9);border-radius:3vmin;padding:2.5vmin 3.5vmin;color:#fff}
