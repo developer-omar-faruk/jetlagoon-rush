@@ -384,9 +384,6 @@ function scrResult(res,coinReward,points,gems,stars){
 
 /* ---------- actions ---------- */
 const actions={
-  fullscreen(){ const d=document.documentElement;
-    if(document.fullscreenElement)document.exitFullscreen();
-    else if(d.requestFullscreen)d.requestFullscreen().catch(()=>toast('Fullscreen not available here')); },
   soundToggle(){ const on=save.settings.music>0||save.settings.sound>0;
     if(on){save.settings.music=0;save.settings.sound=0;stopMusic();}
     else{save.settings.music=35;save.settings.sound=50;musicStarted=true;startMusic('menu');}
