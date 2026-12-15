@@ -473,3 +473,13 @@ input[type=range]{cursor:pointer}
 .settings-panel2 .title-img{height:9.5vmin}
 .set-row2 label{font-size:2.9vmin}
 .seg2 .btn2{padding:1.1vmin .6vmin}
+
+/* settings: CSS transparent panel, no image */
+.settings-panel2{background:linear-gradient(180deg,rgba(20,95,165,.78),rgba(7,45,100,.85));
+ border:.5vmin solid rgba(170,225,255,.9);border-radius:4vmin;backdrop-filter:blur(4px);
+ box-shadow:0 2.2vmin 4.5vmin rgba(0,20,60,.5),inset 0 .6vmin 0 rgba(255,255,255,.35),inset 0 -1.2vmin 2.2vmin rgba(0,30,80,.4)}
+
+/* all pages CSS transparent panel (home menu unchanged) */
+.panel2:not(.menu-panel2){background:linear-gradient(180deg,rgba(20,95,165,.78),rgba(7,45,100,.85));
+ border:.5vmin solid rgba(170,225,255,.9);border-radius:4vmin;backdrop-filter:blur(4px);
+ box-shadow:0 2.2vmin 4.5vmin rgba(0,20,60,.5),inset 0 .6vmin 0 rgba(255,255,255,.35),inset 0 -1.2vmin 2.2vmin rgba(0,30,80,.4)}
