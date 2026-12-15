@@ -606,7 +606,7 @@ function buildTrack(level,map){
 
 function jetSki(colorHex){
   const T=THREE, g=new T.Group();
-  const BOAT_SIZE=1.5;
+  const BOAT_SIZE=1.75/1.5;   // total scale = 1.5 * BOAT_SIZE = 1.75
   g.scale.setScalar(1.5*BOAT_SIZE);
   const C=jetSki._c||(jetSki._c={});
   const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
@@ -1023,7 +1023,7 @@ export function startRace(level){
   racers=[];
   const playerColor=CONFIG.colors.find(c=>c.id===save.selectedColor)||CONFIG.colors[0];
   const mk=(name,colorHex,isPlayer,i)=>({
-    name,isPlayer,t:.010-Math.floor(i/3)*.0045,lat:((i%3)-1)*4.4,speed:0,
+    name,isPlayer,t:.018-Math.floor(i/3)*.008,lat:((i%3)-1)*6.8,speed:0,
     skill:isPlayer?1:(0.93+Math.random()*.13),phase:Math.random()*6.28,
     obj:jetSki(colorHex),jump:0,lean:0,finished:false,finishTime:0,colorCss:'#'+colorHex.toString(16).padStart(6,'0'),
     wob:Math.random()*6.28,
