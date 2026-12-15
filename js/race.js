@@ -996,6 +996,7 @@ export function applyGraphics(){
 
 export function startRace(level){
   cancelAnimationFrame(raf);
+  window.__raceFirstFrame=false;
   const map=CONFIG.maps[(level-1)%CONFIG.maps.length];
   scene=new THREE.Scene(); scene.background=new THREE.Color(map.sky);
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,20,12),new THREE.ShaderMaterial({
@@ -1097,7 +1098,7 @@ function loop(){
     if(state.countdown<=0){state.countdown=0;sfx.go();}
     racers.forEach(r=>{r.obj.position.y=.25+Math.sin(performance.now()*.006+r.phase)*.12;});
     updateCamera(); if(onHud)onHud(hudData());
-    renderer.render(scene,camera); return;
+    renderer.render(scene,camera); if(!window.__raceFirstFrame){window.__raceFirstFrame=true;window.dispatchEvent(new Event('race-first-frame'));} return;
   }
   state.time+=dt; state.dt=dt;
   const p=racers[0], level=state.level;

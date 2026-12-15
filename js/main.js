@@ -318,8 +318,10 @@ function beginRace(){
   app.appendChild(loader);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     screen='race'; canvas.style.display='block'; buildHud(); pauseShown=false;
+    const hide=()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);};
+    window.addEventListener('race-first-frame',hide,{once:true});
+    setTimeout(()=>{window.removeEventListener('race-first-frame',hide);if(loader.isConnected)hide();},6000);
     startRace(selectedLevel);
-    setTimeout(()=>loader.remove(),900);
   }));
 }
 function onFinish(res){

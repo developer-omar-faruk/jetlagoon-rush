@@ -527,3 +527,5 @@ input[type=range]{cursor:pointer}
 /* buttons raised, arranged */
 .touch.left,.touch.right{bottom:6vmin}
 .touch.left{left:4vmin}.touch.right{right:4vmin}
+
+.race-loader{transition:opacity .25s}
