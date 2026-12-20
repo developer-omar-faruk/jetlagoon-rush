@@ -125,7 +125,7 @@ function _warp(g,amp,f,seed=0,flatY=false){const p=g.attributes.position;
 function waveH(x,z,t){return Math.sin(x*.045+z*.02+t*1.1)*.32+Math.sin(z*.07-x*.03+t*1.6)*.2+Math.sin((x+z)*.13+t*2.3)*.08;}
 
 // ===== v2 toolkit additions =====
-const TRACK_LEN_MULT=2.0;   // <<< race length multiplier (1 = old length). Change to taste.
+const TRACK_LEN_MULT=CONFIG.trackLenMult;   // race length multiplier (config.js; distance text uses the same value)
 function _rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function _bannerTex(txt,bg,fg){
   const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
@@ -1027,7 +1027,8 @@ export function startRace(level,themeIdx){
   CONFIG.botNames.forEach((n,i)=>racers.push(mk(n,CONFIG.botColors[i],false,i<3?i:i+1)));
   racers.forEach(r=>{scene.add(r.obj);});
   state={level,map,time:0,countdown:3.2,running:true,paused:false,finished:false,
-    coinsCollected:0,boost:.55,gateMsg:'',gateMsgT:0,position:8,sun};
+    coinsCollected:0,boost:.55,gateMsg:'',gateMsgT:0,sun};
+  state.position=[...racers].sort((a,b)=>b.t-a.t).indexOf(racers[0])+1; // real grid position during countdown (player starts mid-grid)
   racers.forEach(placeRacer); updateCamera(1); updateCoins(0);
   lastT=performance.now();
   raf=requestAnimationFrame(loop);
@@ -1076,6 +1077,7 @@ function hudData(){
   return {position:state.position,time:state.time,coins:state.coinsCollected,
     speed:Math.round(p.speed*3.6),boost:state.boost,turn:turnHint(),
     countdown:state.countdown,paused:state.paused,level:state.level,
+    msg:state.gateMsgT>0?state.gateMsg:'',
     progress:racers.map(r=>({t:r.t,lat:r.lat,you:r.isPlayer})),curvePts:miniPts()};
 }
 let _mini=null;
@@ -1106,10 +1108,10 @@ function loop(){
   const baseSpeed=(30+up.speed*1.6)*(1+level*.006);
   // player
   const boosting=input.boost&&state.boost>0;
-  if(boosting){state.boost=Math.max(0,state.boost-dt*.38); if(Math.random()<dt*2)sfx.boost();}
+  if(boosting){state.boost=Math.max(0,state.boost-dt*.38/(1+up.boost*.18)); if(Math.random()<dt*2)sfx.boost();} // BOOST upgrade: NOS lasts longer per level
   else state.boost=Math.min(1,state.boost+dt*.045);
-  const maxSpeed=baseSpeed*(boosting?1.42:1)*(p.slow>0?.45:1);
-  if(input.gas||boosting) p.speed+= (boosting?26:17)*dt;      // accelerate only when player presses gas
+  const maxSpeed=baseSpeed*(boosting?1.42+up.boost*.05:1)*(p.slow>0?.45:1); // BOOST upgrade: +5% NOS top speed per level
+  if(input.gas||boosting) p.speed+= (boosting?26+up.boost*3:17)*dt;      // accelerate only when player presses gas
   else if(input.brake) p.speed-=30*dt;                          // brake / slow down
   else p.speed-=p.speed*.55*dt+1.2*dt;                          // water drag, board stops by itself
   p.speed=THREE.MathUtils.clamp(p.speed,0,maxSpeed);
@@ -1121,7 +1123,7 @@ function loop(){
   p.t+=p.speed*dt/curveLen;
   if(p.jump>0)p.jump=Math.max(0,p.jump-dt*.85);
   // ramps -> jump + boost
-  jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.55);state.gateMsg='JUMP BUSTER! +BOOST';sfx.splash();vibrate(40);} });
+  jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.55);state.gateMsg='JUMP BUSTER! +BOOST';state.gateMsgT=1.6;sfx.splash();vibrate(40);} });
   // coins
   coins.forEach(c=>{
     if(!c.taken&&Math.abs(c.t-p.t)*curveLen<3.2&&Math.abs(c.lat-p.lat)<2.6){

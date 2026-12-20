@@ -26,5 +26,6 @@ export const CONFIG = {
   ],
   // difficulty per level (1..12): bot base speed factor, track length factor
   botSpeed: l => 0.86 + l*0.018,          // level 1 ~0.88, level 12 ~1.08 of player base
-  trackLength: l => 900 + l*60,           // metres-ish
+  trackLength: l => 900 + l*60,           // metres-ish (before trackLenMult)
+  trackLenMult: 2.0,                       // race length multiplier; race.js + distance text both use this
 };
