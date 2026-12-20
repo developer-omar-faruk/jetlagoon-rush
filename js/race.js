@@ -6,6 +6,9 @@ import { sfx, vibrate } from './audio.js';
 // Smooth 3D race: spline track, delta-time, shared geo/mat, instancing, capped pixel ratio.
 let renderer, scene, camera, curve, curveLen, raf=0, lastT=0; const jumps=[];
 let racers=[], coins=[], gates=[], obstacles=[], water, spray=[], scenery=[];
+// Step 4 driving feel (approved demo v3, 2026-12-20): lateral steering +
+// smoothing, nose-first mild yaw, handlebar/arms, bank scrub, bot bump.
+const TUNE={turn:1,lean:1,bank:1,bump:1,bots:1};
 let state=null, input={left:false,right:false,boost:false,gas:false,brake:false,lookBack:false};
 let camMode=0; // 0 chase, 1 far, 2 close
 const V=new THREE.Vector3(), V2=new THREE.Vector3(), T=new THREE.Vector3(), N=new THREE.Vector3();
@@ -849,7 +852,8 @@ function jetSki(colorHex){
      const bl=new T.Mesh(new T.SphereGeometry(1,18,10),fanM);bl.scale.set(.125,.16,.014);
      bl.position.y=.18;bl.rotation.set(.12,.62,0);pv.add(bl);fan.add(pv);}}          // jet nozzle
   add(new T.CylinderGeometry(.06,.07,.42,10),dark,0,1.12,.50,1,1,1,.42);                   // steering column
-  add(new T.CylinderGeometry(.05,.05,1.17,12),rubber,0,1.28,.46,1,1,1,0,0,Math.PI/2);    // handlebar
+  const barPivot=new T.Group();barPivot.position.set(0,1.28,.46);deck.add(barPivot);      // STEP4 v3: steering pivot
+  {const bar=new T.Mesh(new T.CylinderGeometry(.05,.05,1.17,12),rubber);bar.rotation.z=Math.PI/2;barPivot.add(bar);} // handlebar
 
   // ---------- rider ----------
   add(new T.SphereGeometry(1,28,20),vestM,0,1.46,-.42,.42,.58,.32,.36);
@@ -857,9 +861,18 @@ function jetSki(colorHex){
   add(new T.SphereGeometry(.42,32,18,0,Math.PI*2,0,Math.PI*.5),helmD,0,2.12,-.18);
   add(new T.SphereGeometry(.42,32,10,Math.PI/2+.85,Math.PI*2-1.7,Math.PI*.5,Math.PI*.23),helmB,0,2.12,-.18);
   [-1,1].forEach(s=>add(new T.CylinderGeometry(.05,.05,.05,12),glossDark,s*.42,2.12,-.02,1,1,1,0,0,Math.PI/2));
+  const armPivots=[];
   [-1,1].forEach(s=>{
-    limb([s*.48,1.70,-.22],[s*.52,1.31,.43],.092,skin);
-    add(new T.SphereGeometry(.115,16,12),skin,s*.52,1.28,.46);
+    // STEP4 v3: arm+hand in shoulder-pivot space so hands can follow grips.
+    // Same capsule/sphere, same rest pose as original (shoulder->grip).
+    const pivot=new T.Group();pivot.position.set(s*.48,1.70,-.22);deck.add(pivot);
+    const handOff=new T.Vector3(s*.04,-.42,.68), armLen=handOff.length();
+    const armMesh=new T.Mesh(new T.CapsuleGeometry(.092,Math.max(.01,armLen-.184),5,12),skin);
+    armMesh.position.copy(handOff).multiplyScalar(.5);
+    armMesh.quaternion.setFromUnitVectors(Yv,handOff.clone().normalize());pivot.add(armMesh);
+    const handMesh=new T.Mesh(new T.SphereGeometry(.115,16,12),skin);
+    handMesh.position.copy(handOff);pivot.add(handMesh);
+    armPivots.push({pivot,side:s,armMesh,handMesh,armLen});
     limb([s*.27,1.08,-.80],[s*.50,.98,-.12],.15,shorts);
     limb([s*.50,.98,-.12],[s*.56,.70,-.30],.085,skin);
     add(new T.BoxGeometry(.2,.12,.34),shoe,s*.56,.64,-.26);
@@ -909,7 +922,7 @@ function jetSki(colorHex){
   g.traverse(o=>{if(o.isMesh&&o!==wake&&o!==foam&&o!==churn&&o.material!==glass)o.castShadow=true;});
   g.traverse(o=>{if(o.isMesh&&(o===hullP||o===hullB||o.material===seatM||o.material===vestM||o.material===faceM||o.material===paintPlain||o.material===dark))o.receiveShadow=true;});
 
-  g.userData={wake,sprayPts,seed,fan,jet,jr,churn,spin:0,power:0,t:0};
+  g.userData={wake,sprayPts,seed,fan,jet,jr,churn,spin:0,power:0,t:0,barPivot,armPivots}; // STEP4 v3 steering parts
   return g;
 }
 
@@ -948,8 +961,25 @@ function placeRacer(r){
   const bob=Math.sin(state.time*6+r.phase)*.14;
   const jump=r.jump>0?Math.sin((1-r.jump)*Math.PI)*8.5:0;
   r.obj.position.set(V.x+N.x*r.lat,.25+bob+jump,V.z+N.z*r.lat);
-  r.obj.rotation.y=Math.atan2(T.x,T.z);
+  r.obj.rotation.y=Math.atan2(T.x,T.z)+(r.psi||0); // STEP4: nose follows heading, not just spline
   r.obj.rotation.z=THREE.MathUtils.lerp(r.obj.rotation.z,(r.lean||0),.12);
+  // STEP4 v3: handlebar + arms turn with steering. psi<0 = steer right
+  // (nose-first sign), bar angle follows psi, hands stay on grips via
+  // shoulder-pivot yaw solved from grip position.
+  {const u=r.obj.userData;
+   if(u.barPivot){const th=THREE.MathUtils.clamp((r.psi||0)*2.8,-.5,.5);u.barPivot.rotation.y=th;r.barAngle=th;
+     u.armPivots.forEach(a=>{const gx=a.side*.52*Math.cos(th),gz=.46-a.side*.52*Math.sin(th);
+       // hand exactly on grip; single-piece arm stretches/shortens along
+       // its axis (elbow straighten/bend illusion, max ~25% at full lock)
+       const tgt=new THREE.Vector3(gx-a.side*.48,-.42,gz+.22),len=tgt.length();
+       a.handMesh.position.copy(tgt);
+       a.armMesh.position.copy(tgt).multiplyScalar(.5);
+       a.armMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tgt.clone().normalize());
+       a.armMesh.scale.set(1,len/a.armLen,1);});}}
+  const slip=THREE.MathUtils.clamp((r.psi||0)-(r.phi||0),-.2,.2); // v2: wake trails velocity, capped
+  if(r.obj.userData.wake){r.obj.userData.wake.rotation.y=slip*.9; // v3: tail trails opposite travel
+    r.obj.userData.wake.material.opacity=Math.min(.85,(r.obj.userData.wake.material.opacity||0)+Math.abs(slip)*.5);}
+  if(r.obj.userData.sprayPts&&Math.abs(slip)>.08)r.obj.userData.sprayPts.visible=true;
   r.obj.rotation.x=r.jump>0?-.28:Math.sin(state.time*6+r.phase)*.04;
   jetSki.update(r.obj, state.dt||1/60, (r.speed||0)>1);
 }
@@ -967,7 +997,7 @@ export function initRace(canvas,hudCb,finishCb){
     if(k===' '||k==='f'){input.boost=true;e.preventDefault();}
     if(k==='t')input.lookBack=true;
     if(k==='c'&&!e.repeat)camMode=(camMode+1)%3;
-    if(k==='r'&&state&&state.running&&racers[0]){racers[0].lat=0;racers[0].speed=Math.min(racers[0].speed,8);}
+    if(k==='r'&&state&&state.running&&racers[0]){racers[0].lat=0;racers[0].psi=0;racers[0].phi=0;racers[0].latVel=0;racers[0].speed=Math.min(racers[0].speed,8);}
     if((k==='escape'||k==='p')&&state&&state.running&&!state.finished) togglePause();
   };
   const ku=e=>{ const k=e.key.toLowerCase();
@@ -1019,7 +1049,7 @@ export function startRace(level,themeIdx){
   const playerColor=CONFIG.colors.find(c=>c.id===save.selectedColor)||CONFIG.colors[0];
   const mk=(name,colorHex,isPlayer,i)=>({
     name,isPlayer,t:.018-Math.floor(i/3)*.008,lat:((i%3)-1)*6.8,speed:0,
-    skill:isPlayer?1:(0.93+Math.random()*.13),phase:Math.random()*6.28,
+    skill:isPlayer?1:(0.95+Math.random()*.12),phase:Math.random()*6.28,psi:0,phi:0,latVel:0,bumpCd:0,bankCd:0,
     obj:jetSki(colorHex),jump:0,lean:0,finished:false,finishTime:0,colorCss:'#'+colorHex.toString(16).padStart(6,'0'),
     wob:Math.random()*6.28,
   });
@@ -1117,10 +1147,33 @@ function loop(){
   p.speed=THREE.MathUtils.clamp(p.speed,0,maxSpeed);
   if(p.slow>0)p.slow-=dt;
   const steer=(input.left?-1:0)+(input.right?1:0);
+  // STEP4 v2 (Omar Faruk playtest 2026-12-20): heading steering REJECTED -
+  // board kited sideways too much. Back to old lateral side movement
+  // (steer*handling*speedFac, same responsiveness he liked), small
+  // improvement only: smoothed lateral accel/decel + mild visual yaw.
   const handling=13+up.handling*2.2;
-  p.lat=THREE.MathUtils.clamp(p.lat+steer*handling*Math.min(1,p.speed/14)*dt,-15.5,15.5);
-  p.lean=THREE.MathUtils.lerp(p.lean,-steer*.42,.15);
-  p.t+=p.speed*dt/curveLen;
+  const speedFac=Math.min(1,p.speed/14);
+  const targetLatVel=steer*handling*speedFac*TUNE.turn; // old lateral speed
+  p.latVel+=(targetLatVel-p.latVel)*(1-Math.exp(-9*dt)); // smooth, no jerk
+  p.lat+=p.latVel*dt;
+  p.phi=Math.atan2(p.latVel,Math.max(p.speed,1));        // travel angle (small)
+  const targetPsi=-steer*.16*TUNE.lean*speedFac;         // v3: nose leads steer dir, max ~9deg (sign: +psi = nose to -lat)
+  p.psi+=(targetPsi-p.psi)*(1-Math.exp(-7*dt));
+  // STEP4 bank/edge: soft scrub zone then push-back, never a hard stop
+  const EDGE=15.5, SOFT=13.6;
+  if(Math.abs(p.lat)>SOFT&&p.speed>4){
+    const over=(Math.abs(p.lat)-SOFT)/(EDGE-SOFT);
+    p.speed*=Math.exp(-over*1.5*TUNE.bank*dt);
+    if(p.bankCd<=0&&over>.35){state.gateMsg='BANK! SLOWED';state.gateMsgT=1.2;p.bankCd=1.6;sfx.splash();vibrate(35);}
+  }
+  if(Math.abs(p.lat)>EDGE){
+    p.lat=Math.sign(p.lat)*EDGE;
+    p.latVel*=-.25; p.psi*=.4;                           // bounce back into course
+    p.speed*=Math.max(.55,1-.28*TUNE.bank);              // one clear speed loss on a hard hit
+  }
+  if(p.bankCd>0)p.bankCd-=dt;
+  p.lean=THREE.MathUtils.lerp(p.lean,-steer*.42,.15);  // old lean, unchanged
+  p.t+=p.speed*dt/curveLen;                              // old forward progress
   if(p.jump>0)p.jump=Math.max(0,p.jump-dt*.85);
   // ramps -> jump + boost
   jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.55);state.gateMsg='JUMP BUSTER! +BOOST';state.gateMsgT=1.6;sfx.splash();vibrate(40);} });
@@ -1146,7 +1199,7 @@ function loop(){
   });
   if(state.gateMsgT>0)state.gateMsgT-=dt;
   // bots
-  const botBase=baseSpeed*CONFIG.botSpeed(level);
+  const botBase=baseSpeed*CONFIG.botSpeed(level)*TUNE.bots; // Step 4 bot strength
   racers.forEach((r,i)=>{
     if(i===0)return;
     if(r.finished)return;
@@ -1155,12 +1208,36 @@ function loop(){
     r.speed=THREE.MathUtils.lerp(r.speed,bt,1-Math.exp(-dt*1.4));
     r.t+=r.speed*dt/curveLen;
     const wantLat=Math.sin(r.t*40+r.wob)*6.5;
+    const prevLat=r.lat;
     r.lat=THREE.MathUtils.lerp(r.lat,wantLat,dt*.8);
+    r.latVel=dt>0?(r.lat-prevLat)/dt:0;
+    r.phi=Math.atan2(r.latVel,Math.max(r.speed,1)); r.psi=THREE.MathUtils.clamp(-r.phi*.5,-.12,.12); // v3: bot nose leads its lateral move
     r.lean=THREE.MathUtils.lerp(r.lean,THREE.MathUtils.clamp((wantLat-r.lat)*-.06,-.4,.4),.1);
     jumps.forEach(j=>{ if(Math.abs(r.t-j.t)<.0016&&Math.abs(r.lat-j.lat)<j.halfW&&r.jump===0)r.jump=1; });
     if(r.jump>0)r.jump=Math.max(0,r.jump-dt*.85);
     if(r.t>=1&&!r.finished){r.finished=true;r.finishTime=state.time;}
   });
+  // STEP4 bot collision/bump: ellipse in (along-track, lateral) space.
+  // Separation + speed loss both ways; no more passing through each other.
+  for(let i=0;i<racers.length;i++)for(let j=i+1;j<racers.length;j++){
+    const a=racers[i],b=racers[j];
+    if(a.finished||b.finished||a.jump>0||b.jump>0)continue;
+    const ds=(a.t-b.t)*curveLen, dl=a.lat-b.lat;
+    const q=(ds/4.4)*(ds/4.4)+(dl/3.1)*(dl/3.1);
+    if(q<1&&q>0.0001){
+      const push=(1-Math.sqrt(q))*2.2*TUNE.bump;
+      const dir=dl>=0?1:-1;
+      a.lat=THREE.MathUtils.clamp(a.lat+dir*push*dt*3,-15.5,15.5);
+      b.lat=THREE.MathUtils.clamp(b.lat-dir*push*dt*3,-15.5,15.5);
+      const hit=Math.min(.22,(1-Math.sqrt(q))*.3)*TUNE.bump;
+      a.speed*=1-hit*dt*4; b.speed*=1-hit*dt*4;
+      if((a.isPlayer||b.isPlayer)&&p.bumpCd<=0){
+        state.gateMsg='BUMP!';state.gateMsgT=1.1;p.bumpCd=1.4;sfx.splash();vibrate(55);
+        p.psi-=dir*(a.isPlayer?1:-1)*.04*TUNE.bump; // v3: nose knocked away from bump
+      }
+    }
+  }
+  if(p.bumpCd>0)p.bumpCd-=dt;
   racers.forEach(placeRacer);
   // position
   const sorted=[...racers].sort((a,b)=>b.t-a.t);

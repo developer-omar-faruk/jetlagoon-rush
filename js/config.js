@@ -25,7 +25,7 @@ export const CONFIG = {
     { id:'neon',   name:'Neon Harbor', sky:0x0b1035, fog:0x1a2456, water:0x0a3d66, sun:0x9fd8ff, sunI:1.4, hemiI:0.7, horizon:0x2a3a7a },
   ],
   // difficulty per level (1..12): bot base speed factor, track length factor
-  botSpeed: l => 0.86 + l*0.018,          // level 1 ~0.88, level 12 ~1.08 of player base
+  botSpeed: l => 0.90 + l*0.018,          // Step 4: level 1 ~0.92, level 12 ~1.12 of player base
   trackLength: l => 900 + l*60,           // metres-ish (before trackLenMult)
   trackLenMult: 2.0,                       // race length multiplier; race.js + distance text both use this
 };
