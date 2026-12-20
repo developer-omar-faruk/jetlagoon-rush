@@ -698,3 +698,12 @@ html,body,#app,.btn2,.btn,.tbtn,.pause-btn{font-family:'Fredoka',"Arial Rounded 
  box-shadow:0 1vmin 2.4vmin rgba(0,20,60,.35)}
 .day-ic,.rew-ic,.stat2 span{display:none}
 .node2.locked{background:rgba(6,34,66,.72);backdrop-filter:none;font-size:3.2vmin}
+
+/* Step 3: first-minute flow — non-blocking daily toast, countdown controls hint, race info on loader */
+.toast{pointer-events:none}
+#hudHint{position:fixed;left:50%;bottom:4vmin;transform:translateX(-50%);z-index:40;
+ background:rgba(6,34,66,.72);border:1px solid rgba(255,255,255,.3);border-radius:1.6vmin;
+ backdrop-filter:blur(6px);color:#eaf7ff;font-size:2.3vmin;font-weight:700;
+ padding:1.2vmin 2.6vmin;letter-spacing:.04em;pointer-events:none;white-space:nowrap}
+@media (hover:none){#hudHint{display:none}}
+.race-info{font-size:2.6vmin;font-weight:800;color:#bfe9ff;letter-spacing:.06em}

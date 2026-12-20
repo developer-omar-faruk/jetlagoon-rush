@@ -52,15 +52,15 @@ function scrLoading(){
  <p class="tip2">Tip: Collect coins on the track and pass gates for boost!</p>
  </div>
  </div>`);
- let p=0; const iv=setInterval(()=>{ p=Math.min(100,p+Math.random()*16+6);
+ let p=0; const iv=setInterval(()=>{ p=Math.min(100,p+Math.random()*30+35);
  const f=document.getElementById('loadFill'),t=document.getElementById('loadPct');
  if(f)f.style.width=p+'%'; if(t)t.textContent=Math.floor(p)+'%';
- if(p>=100){clearInterval(iv); setTimeout(()=>{ go('menu'); maybeDailyPopup(); },350);} },160);
+ if(p>=100){clearInterval(iv); go('menu'); maybeDailyPopup(); } },60);
 }
 function scrMenu(){
  show(page('bg-main.webp',`${topbar()}<img class="home-logo" src="${ASSETS['logo.webp']}" alt="Jetlagoon Rush">
  <nav class="panel2 menu-panel2">
- <button class="btn2 teal play" data-go="levels">▶ PLAY</button>
+ <button class="btn2 teal play" data-act="playNow">▶ PLAY</button>
  <div class="grid2">
  <button class="btn2 blue" data-go="levels">LEVELS</button>
  <button class="btn2 gold" data-go="shop">SHOP</button>
@@ -90,13 +90,13 @@ function scrLevels(){
  <div class="row2">⏱️ BEST TIME<b>${fmtTime(save.bestTimePerLevel[selectedLevel])}</b></div>
  <div class="row2">STARS<span class="stars2">${'★'.repeat(save.starsPerLevel[selectedLevel]||0)}${'☆'.repeat(3-(save.starsPerLevel[selectedLevel]||0))}</span></div>
  <div class="row2"> WIN REWARD<b>${CONFIG.coinsPerPosition[0]} COINS</b></div>
- <button class="btn2 teal" data-act="raceMap" ${selectedLevel>save.unlockedLevel?'disabled':''}>▶ START RACE</button>
+ <button class="btn2 teal" data-act="startRace" ${selectedLevel>save.unlockedLevel?'disabled':''}>▶ START RACE</button>
  <p class="tip2">${selectedLevel<CONFIG.levels?`Complete to unlock LEVEL ${selectedLevel+1}`:'Final level — good luck!'}</p>
  </aside>`));
  app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{
  const lv=+b.dataset.lv;
  if(lv>save.unlockedLevel){ sfx.error(); toast(`Complete Level ${lv-1} to unlock Level ${lv}`); return; }
- selectedLevel=lv; sfx.click(); render();
+ selectedLevel=lv; sfx.click(); beginRace();
  });
 }
 function scrRaceMap(){
@@ -192,7 +192,7 @@ function scrRewards(){
  ${card('','DAILY REWARD',`Day ${dayIndex+1}: <b>${dr.coins} COINS${dr.gems?` + ${dr.gems} GEMS`:''}</b>`,
  `<button class="btn2 gold" data-go="daily">${canClaim?'CLAIM NOW':'CLAIMED ✓'}</button>`)}
  ${card('','RACE REWARDS',`1st <b>${CONFIG.coinsPerPosition[0]} COINS</b> · 2nd <b>${CONFIG.coinsPerPosition[1]}</b> · 3rd <b>${CONFIG.coinsPerPosition[2]}</b><br>Top 3: 1 GEM every ${CONFIG.gemsTop3Every} races`,
- `<button class="btn2 teal" data-go="levels">▶ PLAY RACE</button>`)}
+ `<button class="btn2 teal" data-act="playNow">▶ PLAY RACE</button>`)}
  ${card('','POINTS & LEVEL',`You have <b>${fmt(save.points)} POINTS</b> · Level <b>${save.playerLevel}</b><br>Win races to earn more points`,
  `<button class="btn2 blue" data-go="profile"> MY PROFILE</button>`)}
  </div>
@@ -254,6 +254,7 @@ function buildHud(){
  <div id="hudMap"><div style="text-align:center;font-size:2.2vmin">MAP &nbsp; FINISH</div>
  <canvas id="miniMap" width="340" height="190"></canvas><div id="hudTurn">STRAIGHT ⬆</div></div>
  <div id="hudMsg"></div><div id="hudCount"></div>
+ <div id="hudHint">W/⬆ GAS · S/⬇ BRAKE · A D STEER · F NOS · C CAMERA · T LOOK BACK · R RESET</div>
  <div class="touch left"><button class="tbtn" id="boostBtn">⚡</button><div id="boostBar"><i id="boostFill" style="width:55%"></i></div><div class="steer-row"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div></div>
  <div class="touch right"><button class="tbtn" id="gasBtn">▲</button><button class="tbtn" id="brakeBtn">▼</button></div>
  <div id="pauseOverlay"></div>
@@ -300,6 +301,7 @@ function onHud(h){
  hudEls.boost.style.width=(h.boost*100)+'%';
  hudEls.turn.textContent=h.turn==='LEFT'?'⬅ TURN LEFT':h.turn==='RIGHT'?'TURN RIGHT ➡':'STRAIGHT ⬆';
  hudEls.count.textContent=h.countdown>0?Math.ceil(h.countdown):'';
+ const hint=el('hudHint'); if(hint&&h.countdown<=0)hint.remove();
  if(hudEls.msg.textContent!==(h.msg||''))hudEls.msg.textContent=h.msg||'';
  drawMini(h);
  if(h.paused&&!pauseShown){ pauseShown=true; showPause(); }
@@ -323,24 +325,21 @@ function beginRace(){
  const app=document.getElementById('app');
  const loader=document.createElement('div');
  loader.className='race-loader';
- const firstRace=!window.__controlsShown; window.__controlsShown=true;
- loader.innerHTML='<div class="race-loader-box"><div class="race-spinner"></div><div class="race-loader-txt">LOADING RACE...</div><div class="race-loader-bar"><i></i></div></div>';
+ const m=mapOf();
+ loader.innerHTML=`<div class="race-loader-box"><div class="race-spinner"></div>
+ <div class="race-loader-txt">LEVEL ${selectedLevel} — ${m.name.toUpperCase()}</div>
+ <div class="race-info">${(CONFIG.trackLength(selectedLevel)*CONFIG.trackLenMult/1000).toFixed(1)} KM · ${CONFIG.trackCoins} COINS ON TRACK · WIN ${CONFIG.coinsPerPosition[0]} COINS</div>
+ <div class="controls-box"><div class="controls-grid"><span><b>W / ↑</b> Gas</span><span><b>S / ↓</b> Brake</span><span><b>A D / ← →</b> Steer</span><span><b>F</b> NOS Boost</span><span><b>C</b> Camera</span><span><b>T</b> Look Back</span><span><b>R</b> Reset</span><span><b>Touch</b> Buttons</span></div></div>
+ <div class="race-loader-bar"><i></i></div></div>`;
  app.appendChild(loader);
  const start=()=>{
  screen='race'; canvas.style.display='block'; buildHud(); pauseShown=false;
- const t0=Date.now(); const hide=()=>{const wait=firstRace?Math.max(0,3000-(Date.now()-t0)):0; setTimeout(()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);},wait);};
+ const hide=()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);};
  window.addEventListener('race-first-frame',hide,{once:true});
  setTimeout(()=>{window.removeEventListener('race-first-frame',hide);if(loader.isConnected)hide();},9000);
  startMusic('race'); startRace(selectedLevel,raceTheme);
  };
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
- if(firstRace){
- setTimeout(()=>{
- loader.querySelector('.race-loader-box').innerHTML='<div class="controls-box"><div class="controls-title"> CONTROLS</div><div class="controls-grid"><span><b>W / ↑</b> Gas</span><span><b>S / ↓</b> Brake</span><span><b>A D / ← →</b> Steer</span><span><b>F</b> NOS Boost</span><span><b>C</b> Camera</span><span><b>T</b> Look Back</span><span><b>R</b> Reset</span><span><b>Touch</b> Buttons</span></div></div>';
- start();
- },900);
- } else start();
- }));
+ requestAnimationFrame(()=>requestAnimationFrame(start));
 }
 function onFinish(res){
  const pos=res.position;
@@ -392,7 +391,8 @@ function scrResult(res,coinReward,points,gems,stars){
 /* ---------- actions ---------- */
 const actions={
  soundToggle(){ toggleSound(); render(); },
- raceMap(){ go('racemap'); },
+ raceMap(){ sfx.click(); beginRace(); },
+ playNow(){ selectedLevel=Math.min(save.unlockedLevel,CONFIG.levels); raceTheme=Math.floor(Math.random()*CONFIG.maps.length); sfx.click(); beginRace(); },
  startRace(){ sfx.click(); beginRace(); },
  replay(){ sfx.click(); beginRace(); },
  nextRace(){ selectedLevel=Math.min(CONFIG.levels,selectedLevel+1); sfx.click(); beginRace(); },
