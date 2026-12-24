@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { save } from './save.js';
-import { sfx, vibrate } from './audio.js';
+import { sfx, vibrate, setRaceAudio, pauseRaceAudio, stopRaceAudio } from './audio.js';
 
 // Smooth 3D race: spline track, delta-time, shared geo/mat, instancing, capped pixel ratio.
 let renderer, scene, camera, curve, curveLen, raf=0, lastT=0; const jumps=[];
@@ -855,26 +855,30 @@ function jetSki(colorHex){
   const barPivot=new T.Group();barPivot.position.set(0,1.28,.46);deck.add(barPivot);      // STEP4 v3: steering pivot
   {const bar=new T.Mesh(new T.CylinderGeometry(.05,.05,1.17,12),rubber);bar.rotation.z=Math.PI/2;barPivot.add(bar);} // handlebar
 
-  // ---------- rider ----------
-  add(new T.SphereGeometry(1,28,20),vestM,0,1.46,-.42,.42,.58,.32,.36);
-  add(new T.SphereGeometry(.34,28,20),faceM,0,2.02,-.18);
-  add(new T.SphereGeometry(.42,32,18,0,Math.PI*2,0,Math.PI*.5),helmD,0,2.12,-.18);
-  add(new T.SphereGeometry(.42,32,10,Math.PI/2+.85,Math.PI*2-1.7,Math.PI*.5,Math.PI*.23),helmB,0,2.12,-.18);
-  [-1,1].forEach(s=>add(new T.CylinderGeometry(.05,.05,.05,12),glossDark,s*.42,2.12,-.02,1,1,1,0,0,Math.PI/2));
+  // ---------- rider: Step 5 A1 Pro Racer (confirmed by Omar Faruk 2026-12-24) ----------
+  // Full-face helmet + visor, slimmer taller torso, navy suit, vest back panel,
+  // suit sleeves + gloves. Hull untouched; same builder for player + bots.
+  const suitM=std({color:0x2e4a66,roughness:.65,envMapIntensity:.55});
+  const gloveM=std({color:0x14181f,roughness:.8,envMapIntensity:.3});
+  add(new T.SphereGeometry(1,28,20),suitM,0,1.50,-.42,.36,.62,.30,.36);
+  add(new T.SphereGeometry(1,24,16),vestM,0,1.52,-.58,.29,.42,.16,.36);
+  add(new T.SphereGeometry(.335,32,20),helmD,0,2.10,-.18);
+  add(new T.SphereGeometry(.30,28,16),glossDark,0,2.10,-.02,.88,.52,.72); // visor
+  add(new T.BoxGeometry(.34,.14,.20),helmD,0,1.88,.02); // chin bar
   const armPivots=[];
   [-1,1].forEach(s=>{
     // STEP4 v3: arm+hand in shoulder-pivot space so hands can follow grips.
     // Same capsule/sphere, same rest pose as original (shoulder->grip).
     const pivot=new T.Group();pivot.position.set(s*.48,1.70,-.22);deck.add(pivot);
     const handOff=new T.Vector3(s*.04,-.42,.68), armLen=handOff.length();
-    const armMesh=new T.Mesh(new T.CapsuleGeometry(.092,Math.max(.01,armLen-.184),5,12),skin);
+    const armMesh=new T.Mesh(new T.CapsuleGeometry(.105,Math.max(.01,armLen-.21),5,12),suitM);
     armMesh.position.copy(handOff).multiplyScalar(.5);
     armMesh.quaternion.setFromUnitVectors(Yv,handOff.clone().normalize());pivot.add(armMesh);
-    const handMesh=new T.Mesh(new T.SphereGeometry(.115,16,12),skin);
+    const handMesh=new T.Mesh(new T.SphereGeometry(.115,16,12),gloveM);
     handMesh.position.copy(handOff);pivot.add(handMesh);
     armPivots.push({pivot,side:s,armMesh,handMesh,armLen});
-    limb([s*.27,1.08,-.80],[s*.50,.98,-.12],.15,shorts);
-    limb([s*.50,.98,-.12],[s*.56,.70,-.30],.085,skin);
+    limb([s*.27,1.08,-.80],[s*.50,.98,-.12],.15,suitM);
+    limb([s*.50,.98,-.12],[s*.56,.70,-.30],.09,suitM);
     add(new T.BoxGeometry(.2,.12,.34),shoe,s*.56,.64,-.26);
   });
 
@@ -971,10 +975,10 @@ function placeRacer(r){
      u.armPivots.forEach(a=>{const gx=a.side*.52*Math.cos(th),gz=.46-a.side*.52*Math.sin(th);
        // hand exactly on grip; single-piece arm stretches/shortens along
        // its axis (elbow straighten/bend illusion, max ~25% at full lock)
-       const tgt=new THREE.Vector3(gx-a.side*.48,-.42,gz+.22),len=tgt.length();
+       const tgt=_tgt.set(gx-a.side*.48,-.42,gz+.22),len=tgt.length();
        a.handMesh.position.copy(tgt);
        a.armMesh.position.copy(tgt).multiplyScalar(.5);
-       a.armMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tgt.clone().normalize());
+       a.armMesh.quaternion.setFromUnitVectors(_up,tgt.normalize());
        a.armMesh.scale.set(1,len/a.armLen,1);});}}
   const slip=THREE.MathUtils.clamp((r.psi||0)-(r.phi||0),-.2,.2); // v2: wake trails velocity, capped
   if(r.obj.userData.wake){r.obj.userData.wake.rotation.y=slip*.9; // v3: tail trails opposite travel
@@ -982,6 +986,78 @@ function placeRacer(r){
   if(r.obj.userData.sprayPts&&Math.abs(slip)>.08)r.obj.userData.sprayPts.visible=true;
   r.obj.rotation.x=r.jump>0?-.28:Math.sin(state.time*6+r.phase)*.04;
   jetSki.update(r.obj, state.dt||1/60, (r.speed||0)>1);
+}
+
+
+// ===== Step 6: AUTO graphics + scene disposal =====
+// Manual LOW/MEDIUM/HIGH behave as before and stay saved. AUTO picks a
+// starting tier from device signals, then a live FPS monitor steps quality
+// down/up during the race (pixel ratio, shadows, water animation) without
+// restarting. Shadow map stays enabled; AUTO-low turns the sun's shadow
+// casting off instead, so no shader recompile hitch mid-race.
+const TIERS=['low','medium','high'];
+let effTier='medium', autoCeil='medium', fpsAcc=0, fpsN=0, lastTierChange=0, goodWins=0, frameNo=0, disposedStats=null;
+const _tgt=new THREE.Vector3(), _up=new THREE.Vector3(0,1,0);
+function guessTier(){
+  const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  const cores=navigator.hardwareConcurrency||4, mem=navigator.deviceMemory||0;
+  if(mobile) return (cores<=4||(mem&&mem<=2))?'low':'medium';
+  if(cores<=2||(mem&&mem<=2)) return 'low';
+  if(cores>=8&&(!mem||mem>=8)) return 'high';
+  return 'medium';
+}
+export function effectiveGraphics(){ return effTier; }
+function tierCap(t){ const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  return t==='low'?1:t==='medium'?(mobile?1.5:1.75):(mobile?1.75:2); }
+function applyTier(t){
+  effTier=t; if(!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,tierCap(t)));
+  if(state&&state.sun){ const sun=state.sun; sun.castShadow=t!=='low';
+    const sz=t==='high'?1024:512;
+    if(sun.shadow.mapSize.x!==sz){ sun.shadow.mapSize.set(sz,sz);
+      if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } } }
+  resize();
+}
+function fpsTick(rawDt){
+  if(save.settings.graphics!=='auto'||!state||state.paused||document.hidden) return;
+  if(!(rawDt>0)) return;
+  // Countdown frames count too (same render load; weakest devices may spend
+  // a long time there). Cap one frame's contribution so a tab-switch hitch
+  // cannot fake a slow window, but never ignore slow frames outright.
+  fpsAcc+=Math.min(rawDt,.25); fpsN++;
+  if(fpsAcc<2) return;
+  const fps=fpsN/fpsAcc; fpsAcc=0; fpsN=0;
+  const now=performance.now(); if(now-lastTierChange<6000) return;
+  const i=TIERS.indexOf(effTier);
+  if(fps<45&&i>0){ applyTier(TIERS[i-1]); lastTierChange=now; goodWins=0; }
+  else if(fps>58&&i<2){ if(++goodWins>=3){ applyTier(TIERS[i+1]); lastTierChange=now; goodWins=0; } }
+  else goodWins=0;
+}
+// Dispose the old race scene's GPU resources. The boat/rider code caches
+// shared geometries/textures in jetSki._c and reuses them every race, so
+// those are kept; everything else (track, scenery, per-racer materials,
+// canvas textures, shadow map, instanced buffers) is released.
+function disposeScene(){
+  if(!scene) return;
+  const keep=new Set(), C=jetSki._c||{};
+  if(C.geo) Object.values(C.geo).forEach(g=>keep.add(g));
+  if(C.foam) keep.add(C.foam);
+  if(C.sh) Object.values(C.sh).forEach(v=>{ if(v&&v.isTexture) keep.add(v); });
+  const geos=new Set(), mats=new Set(), texs=new Set();
+  scene.traverse(o=>{
+    if(o.geometry&&!keep.has(o.geometry)) geos.add(o.geometry);
+    const ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    ms.forEach(m=>{ mats.add(m);
+      for(const k in m){ const v=m[k]; if(v&&v.isTexture&&!keep.has(v)) texs.add(v); }
+      if(m.uniforms) Object.values(m.uniforms).forEach(u=>{ if(u&&u.value&&u.value.isTexture&&!keep.has(u.value)) texs.add(u.value); });
+    });
+    if(o.isInstancedMesh&&o.dispose) o.dispose();
+    if(o.isLight&&o.shadow&&o.shadow.map){ o.shadow.map.dispose(); o.shadow.map=null; }
+  });
+  texs.forEach(t=>t.dispose()); mats.forEach(m=>m.dispose()); geos.forEach(g=>g.dispose());
+  disposedStats={geometries:geos.size,materials:mats.size,textures:texs.size,keptShared:keep.size};
+  scene=null; state=null; racers=[]; coins=[]; gates=[]; obstacles=[]; scenery=[];
+  jumps.length=0; water=null; coinMesh=null; _mini=null;
 }
 
 export function initRace(canvas,hudCb,finishCb){
@@ -1016,18 +1092,20 @@ function resize(){
 }
 export function applyGraphics(){
   if(!renderer)return;
-  const g=save.settings.graphics, mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
-  const cap=g==='low'?1:g==='medium'?(mobile?1.5:1.75):(mobile?1.75:2);
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,cap));
-  renderer.shadowMap.enabled=g!=='low';
-  renderer.shadowMap.type=THREE.PCFShadowMap;
-  resize();
+  const g=save.settings.graphics;
+  renderer.shadowMap.enabled=true; // AUTO-low uses sun.castShadow=false (no mid-race recompile)
+  renderer.shadowMap.type=THREE.PCFShadowMap; // was PCFSoft in initRace but always overridden to PCF here
+  if(g==='auto'){ autoCeil=guessTier(); applyTier(autoCeil); }
+  else applyTier(TIERS.includes(g)?g:'medium');
+  fpsAcc=0; fpsN=0; goodWins=0;
 }
 
 export function startRace(level,themeIdx){
   cancelAnimationFrame(raf);
+  disposeScene(); // Step 6: release previous race GPU resources
   window.__raceFirstFrame=false;
   const map=CONFIG.maps[themeIdx??Math.floor(Math.random()*CONFIG.maps.length)];
+  if(renderer)renderer.toneMappingExposure=map.exposure||1.15; // Step 5 sky grades B1/B2
   scene=new THREE.Scene(); scene.background=new THREE.Color(map.sky);
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,20,12),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,
@@ -1039,8 +1117,8 @@ export function startRace(level,themeIdx){
   camera.fov=62; camera.updateProjectionMatrix();
   scene.add(new THREE.HemisphereLight(0xcfefff,0x1a5f7a,map.hemiI));
   const sun=new THREE.DirectionalLight(map.sun,map.sunI);
-  sun.position.set(80,140,60); sun.castShadow=save.settings.graphics!=='low';
-  sun.shadow.mapSize.set(save.settings.graphics==='high'?1024:512,save.settings.graphics==='high'?1024:512);
+  sun.position.set(80,140,60); sun.castShadow=effTier!=='low';
+  sun.shadow.mapSize.set(effTier==='high'?1024:512,effTier==='high'?1024:512);
   sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
   sun.shadow.camera.far=420; scene.add(sun); scene.add(sun.target);
   buildTrack(level,map);
@@ -1060,6 +1138,10 @@ export function startRace(level,themeIdx){
     coinsCollected:0,boost:.55,gateMsg:'',gateMsgT:0,sun};
   state.position=[...racers].sort((a,b)=>b.t-a.t).indexOf(racers[0])+1; // real grid position during countdown (player starts mid-grid)
   racers.forEach(placeRacer); updateCamera(1); updateCoins(0);
+  // Step 6: apply scenery streaming before the first frame. Before, it only
+  // ran after GO, so the countdown rendered the whole track (2,023 draw
+  // calls measured headless) exactly when the device is warming up.
+  for(const o of scenery) o.visible=Math.abs(o.userData.t-racers[0].t)<0.14;
   lastT=performance.now();
   raf=requestAnimationFrame(loop);
   return map;
@@ -1098,10 +1180,11 @@ function turnHint(){
 export function togglePause(force){
   if(!state||state.finished)return state?state.paused:false;
   state.paused=force!==undefined?force:!state.paused;
+  pauseRaceAudio(state.paused);
   if(onHud)onHud(hudData());
   return state.paused;
 }
-export function stopRace(){ cancelAnimationFrame(raf); if(state)state.running=false; }
+export function stopRace(){ cancelAnimationFrame(raf); if(state)state.running=false; stopRaceAudio(); disposeScene(); }
 function hudData(){
   const p=racers[0];
   return {position:state.position,time:state.time,coins:state.coinsCollected,
@@ -1119,7 +1202,7 @@ function miniPts(){
 
 function loop(){
   raf=requestAnimationFrame(loop);
-  const now=performance.now(); const dt=Math.min((now-lastT)/1000,.08); lastT=now;
+  const now=performance.now(); const rawDt=(now-lastT)/1000; const dt=Math.min(rawDt,.08); lastT=now; fpsTick(rawDt); frameNo++;
   if(!state||!state.running)return;
   if(state.paused){ renderer.render(scene,camera); return; }
   if(state.countdown>0){
@@ -1129,29 +1212,31 @@ function loop(){
     if(now!==prev&&now>0)sfx.count();
     if(state.countdown<=0){state.countdown=0;sfx.go();}
     racers.forEach(r=>{r.obj.position.y=.25+Math.sin(performance.now()*.006+r.phase)*.12;});
-    updateCamera(); if(onHud)onHud(hudData());
+    setRaceAudio(0,false,dt); updateCamera(); if(onHud)onHud(hudData());
     renderer.render(scene,camera); if(!window.__raceFirstFrame){window.__raceFirstFrame=true;window.dispatchEvent(new Event('race-first-frame'));} return;
   }
   state.time+=dt; state.dt=dt;
   const p=racers[0], level=state.level;
   const up=save.upgrades;
-  const baseSpeed=(30+up.speed*1.6)*(1+level*.006);
+  const ski=(CONFIG.colors.find(c=>c.id===save.selectedColor)||CONFIG.colors[0]).stats||{speed:1,accel:1,handling:1,boost:1}; // Step 6b ski stats
+  const baseSpeed=(30+up.speed*1.6)*(1+level*.006)*ski.speed;
   // player
   const boosting=input.boost&&state.boost>0;
-  if(boosting){state.boost=Math.max(0,state.boost-dt*.38/(1+up.boost*.18)); if(Math.random()<dt*2)sfx.boost();} // BOOST upgrade: NOS lasts longer per level
+  if(boosting){state.boost=Math.max(0,state.boost-dt*.38/((1+up.boost*.18)*ski.boost)); if(Math.random()<dt*2)sfx.boost();} // BOOST upgrade: NOS lasts longer per level
   else state.boost=Math.min(1,state.boost+dt*.045);
-  const maxSpeed=baseSpeed*(boosting?1.42+up.boost*.05:1)*(p.slow>0?.45:1); // BOOST upgrade: +5% NOS top speed per level
-  if(input.gas||boosting) p.speed+= (boosting?26+up.boost*3:17)*dt;      // accelerate only when player presses gas
+  const maxSpeed=baseSpeed*(boosting?(1.42+up.boost*.05)*ski.boost:1)*(p.slow>0?.45:1); // BOOST upgrade: +5% NOS top speed per level
+  if(input.gas||boosting) p.speed+= (boosting?26+up.boost*3:17)*ski.accel*dt;      // accelerate only when player presses gas
   else if(input.brake) p.speed-=30*dt;                          // brake / slow down
   else p.speed-=p.speed*.55*dt+1.2*dt;                          // water drag, board stops by itself
   p.speed=THREE.MathUtils.clamp(p.speed,0,maxSpeed);
+  setRaceAudio(p.speed/(baseSpeed*1.42),boosting,dt); // engine/water pitch+gain by speed
   if(p.slow>0)p.slow-=dt;
   const steer=(input.left?-1:0)+(input.right?1:0);
   // STEP4 v2 (Omar Faruk playtest 2026-12-20): heading steering REJECTED -
   // board kited sideways too much. Back to old lateral side movement
   // (steer*handling*speedFac, same responsiveness he liked), small
   // improvement only: smoothed lateral accel/decel + mild visual yaw.
-  const handling=13+up.handling*2.2;
+  const handling=(13+up.handling*2.2)*ski.handling;
   const speedFac=Math.min(1,p.speed/14);
   const targetLatVel=steer*handling*speedFac*TUNE.turn; // old lateral speed
   p.latVel+=(targetLatVel-p.latVel)*(1-Math.exp(-9*dt)); // smooth, no jerk
@@ -1174,7 +1259,7 @@ function loop(){
   if(p.bankCd>0)p.bankCd-=dt;
   p.lean=THREE.MathUtils.lerp(p.lean,-steer*.42,.15);  // old lean, unchanged
   p.t+=p.speed*dt/curveLen;                              // old forward progress
-  if(p.jump>0)p.jump=Math.max(0,p.jump-dt*.85);
+  if(p.jump>0){p.jump=Math.max(0,p.jump-dt*.85); if(p.jump===0)sfx.splash();} // landing splash
   // ramps -> jump + boost
   jumps.forEach(j=>{ if(Math.abs(p.t-j.t)<.0016&&Math.abs(p.lat-j.lat)<j.halfW&&p.jump===0&&p.speed>8){p.jump=1;state.boost=Math.min(1,state.boost+.55);state.gateMsg='JUMP BUSTER! +BOOST';state.gateMsgT=1.6;sfx.splash();vibrate(40);} });
   // coins
@@ -1242,8 +1327,8 @@ function loop(){
   // position
   const sorted=[...racers].sort((a,b)=>b.t-a.t);
   state.position=sorted.indexOf(p)+1;
-  // water waves (cheap: only medium/high)
-  if(save.settings.graphics!=='low'&&water){
+  // water waves: off on low, every 2nd frame on medium, every frame on high
+  if(effTier!=='low'&&water&&(effTier==='high'||frameNo%2===0)){
     const pos=water.geometry.attributes.position, base=water.userData.base, tt=state.time;
     for(let i=0;i<pos.count;i++){
       const x=base[i*3],y=base[i*3+1];
@@ -1251,8 +1336,10 @@ function loop(){
     }
     pos.needsUpdate=true;
   }
-  // streaming: only scenery near the player is shown/loaded, far parts stay hidden
-  for(const o of scenery) o.visible=Math.abs(o.userData.t-p.t)<0.22;
+  // streaming: only scenery near the player is shown. Radius 0.22 -> 0.14
+  // (Step 6 demo): at 0.22 the game drew scenery ~420m+ away on level 1,
+  // past the 140-720 fog, so it was fog-hidden but still cost draw calls.
+  for(const o of scenery) o.visible=Math.abs(o.userData.t-p.t)<0.14;
   updateCoins(state.time);
   updateCamera();
   if(onHud)onHud(hudData());
@@ -1265,7 +1352,7 @@ function loop(){
     const results=[...racers].sort((a,b)=>a.finishTime-b.finishTime)
       .map((r,i)=>({pos:i+1,name:r.name,you:r.isPlayer,time:r.finishTime,colorCss:r.colorCss}));
     const myPos=results.find(r=>r.you).pos;
-    sfx.win(); vibrate(120);
+    stopRaceAudio(); sfx.win(); vibrate(120);
     setTimeout(()=>{ stopRace(); if(onFinish)onFinish({position:myPos,time:state.time,coins:state.coinsCollected,results,level:state.level}); },900);
   }
 }

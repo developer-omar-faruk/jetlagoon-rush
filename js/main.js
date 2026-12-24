@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { save, loadSave, persist, resetSave, levelFromPoints } from './save.js';
-import { sfx, startMusic, stopMusic, setMusicVolume, vibrate } from './audio.js';
+import { sfx, startMusic, stopMusic, setMusicVolume, vibrate, startRaceAudio, stopRaceAudio } from './audio.js';
 import { ASSETS } from './assets.js';
 import { initRace, startRace, togglePause, stopRace, setTouchInput, applyGraphics } from './race.js';
 
@@ -15,6 +15,7 @@ const fmtTime=s=>{ if(s===null||s===undefined)return'--:--'; const m=Math.floor(
 const colorOf=id=>CONFIG.colors.find(c=>c.id===id)||CONFIG.colors[0];
 let raceTheme=Math.floor(Math.random()*CONFIG.maps.length);
 const mapOf=()=>CONFIG.maps[raceTheme];
+const CONTROLS='W/\u2B06 GAS \u00B7 S/\u2B07 BRAKE \u00B7 A D STEER \u00B7 F/SPACE NOS \u00B7 C CAMERA \u00B7 T LOOK BACK \u00B7 R RESET \u00B7 P PAUSE'; // one shared controls list (Step 6d)
 
 document.addEventListener('pointerdown',()=>{ if(!musicStarted){musicStarted=true;startMusic(screen==='race'?'race':'menu');} });
 musicStarted=true; startMusic('menu'); // autoplay on load
@@ -25,7 +26,7 @@ function toggleSound(){ const on=save.settings.music>0||save.settings.sound>0;
  else{save.settings.music=35;save.settings.sound=50;musicStarted=true;startMusic(screen==='race'?'race':'menu');}
  persist(); }
 function show(html){ canvas.style.display='none'; app.style.display='block'; app.innerHTML=html; bind(); }
-function go(s){ screen=s; if(s==='levels')raceTheme=Math.floor(Math.random()*CONFIG.maps.length); sfx.click(); if(musicStarted)startMusic('menu'); render(); }
+function go(s){ stopRaceAudio(); screen=s; if(s==='levels')raceTheme=Math.floor(Math.random()*CONFIG.maps.length); sfx.click(); if(musicStarted)startMusic('menu'); render(); }
 function bind(){
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
  app.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>actions[b.dataset.act](b));
@@ -99,27 +100,18 @@ function scrLevels(){
  selectedLevel=lv; sfx.click(); beginRace();
  });
 }
-function scrRaceMap(){
- const m=mapOf(); // same map the Levels screen showed — do not re-roll here
- show(page('bg-sea.webp',`${topbar('levels')}
- <div class="panel2 center2 racemap-panel2">
- ${title2(`LEVEL ${selectedLevel} — ${m.name.toUpperCase()}`)}
- <img class="racemap-img" src="${ASSETS['racemap.webp']}" alt="Race map">
- <div class="row2"> DISTANCE<b>${(CONFIG.trackLength(selectedLevel)*CONFIG.trackLenMult/1000).toFixed(1)} KM</b></div>
- <div class="row2"> COINS ON TRACK<b>${CONFIG.trackCoins}</b></div>
- <div class="row2" style="font-size:2vmin"> CONTROLS<b>W/⬆ GAS · S/⬇ BRAKE · A D STEER · F NOS · C CAMERA · T LOOK BACK · R RESET</b></div>
- <button class="btn2 teal big" data-act="startRace">▶ START RACE</button>
- </div>`));
-}
 function scrShop(){
  const cards=CONFIG.colors.map(c=>{
  const owned=save.ownedColors.includes(c.id), sel=save.selectedColor===c.id;
  const price=c.price===0?'<span class="free">FREE</span>'
  :`${c.currency==='gems'?'':''} ${c.price} ${c.currency.toUpperCase()}`;
+ const bars=[['SPD',c.stats.speed],['ACC',c.stats.accel],['HND',c.stats.handling],['NOS',c.stats.boost]].map(([k,v])=>`<div class="ski-stat2"><span>${k}</span><i><b style="width:${Math.round(v/1.10*100)}%"></b></i><em>${v>=1?'+':''}${Math.round((v-1)*100)}%</em></div>`).join('');
  return `<article class="card2 ${sel?'selected':''}">
  ${sel?'<div class="badge2">SELECTED</div>':''}
  <h3 style="color:${c.css}">${c.name}</h3>
+ <div class="ski-tag2" style="color:${c.css}">${c.tag}</div>
  <img src="${ASSETS['ski-'+c.id+'.webp']}" alt="${c.name} jet ski">
+ <div class="stats2">${bars}</div>
  <div class="price2">${price}</div>
  ${sel?`<button class="btn2 teal" disabled>✓ SELECTED</button>`
  :owned?`<button class="btn2 teal" data-act="selectColor" data-id="${c.id}">SELECT</button>`
@@ -128,9 +120,9 @@ function scrShop(){
  }).join('');
  show(page('bg-sea.webp',`${topbar('menu')}<img class="title-img page-title" src="${ASSETS['title-shop.webp']}" alt="Shop">
  <section class="panel2 shop-panel2">
- <p class="shop-sub"> CHOOSE YOUR JET SKI — EARN COINS BY PLAYING! <br>BUY WITH COINS OR GEMS</p>
+ <p class="shop-sub"> CHOOSE YOUR JET SKI — EVERY SKI RIDES DIFFERENTLY! <br>BUY WITH COINS OR GEMS</p>
  <div class="cards2">${cards}</div>
- <p class="tip2">ℹ️ Tip: Play races to earn more <b>COINS</b>! · Owned items are marked <b>SELECTED</b> </p>
+ <p class="tip2">ℹ️ Tip: Play races to earn more <b>COINS</b>! · Owned skis show <b>SELECT</b> — tap to ride </p>
  </section>`));
 }
 function scrGarage(){
@@ -149,20 +141,24 @@ function scrGarage(){
  <section class="panel2 garage-panel2">${titleImg('garage','Garage')}
  <p class="tip2" style="color:${colorOf(save.selectedColor).css}">${colorOf(save.selectedColor).name} JET SKI</p>
  ${rows}
- <p class="tip2">Upgrades make your jet ski faster and easier to control in every race.</p>
+ <p class="tip2">Upgrades apply to all your jet skis — faster and easier to control in every race.</p>
  </section>
  </div>`));
 }
 function dailyState(){
  const today=new Date().toDateString();
  const canClaim=save.lastRewardDate!==today;
- const dayIndex=Math.min(save.dailyRewardDay,6);
- return {today,canClaim,dayIndex};
+ const dayIndex=Math.min(save.dailyRewardDay,6); // next day to claim
+ // Step 6d: dailyRewardDay advances on claim, so the day actually claimed
+ // today is the previous index (Day 7 claim wraps dailyRewardDay to 0).
+ const claimedIndex=canClaim?-1:(save.dailyRewardDay+6)%7;
+ const claimedCount=canClaim?save.dailyRewardDay:claimedIndex+1;
+ return {today,canClaim,dayIndex,claimedIndex,claimedCount};
 }
 function scrDaily(){
- const {canClaim,dayIndex}=dailyState();
+ const {canClaim,dayIndex,claimedCount}=dailyState();
  const days=CONFIG.dailyRewards.map((r,i)=>{
- const claimed=i<save.dailyRewardDay;
+ const claimed=i<claimedCount;
  const today=i===dayIndex&&canClaim;
  const label=r.coins&&r.gems?`${r.coins} COINS +<br>${r.gems} GEMS`:r.gems?`${r.gems} GEMS`:`${r.coins} COINS`;
  return `<article class="day2 ${claimed?'claimed':''} ${today?'today':''}">
@@ -183,17 +179,18 @@ function scrDaily(){
  </section>`));
 }
 function scrRewards(){
- const {canClaim,dayIndex}=dailyState();
- const dr=CONFIG.dailyRewards[dayIndex];
+ const {canClaim,dayIndex,claimedIndex}=dailyState();
+ const shownDay=canClaim?dayIndex:claimedIndex; // claimed today, not tomorrow (Step 6d)
+ const dr=CONFIG.dailyRewards[shownDay];
  const card=(ic,title,body,btn)=>`<article class="rew-card"><div class="rew-ic">${ic}</div><h3>${title}</h3><p>${body}</p>${btn}</article>`;
  show(page('bg-sea.webp',`${topbar('menu')}
  <section class="panel2 rewards-panel2"><div class="rew-title">REWARDS</div>
  <div class="rew-grid">
- ${card('','DAILY REWARD',`Day ${dayIndex+1}: <b>${dr.coins} COINS${dr.gems?` + ${dr.gems} GEMS`:''}</b>`,
+ ${card('','DAILY REWARD',`Day ${shownDay+1}: <b>${dr.coins} COINS${dr.gems?` + ${dr.gems} GEMS`:''}</b>${canClaim?'':' — claimed today'}`,
  `<button class="btn2 gold" data-go="daily">${canClaim?'CLAIM NOW':'CLAIMED ✓'}</button>`)}
- ${card('','RACE REWARDS',`1st <b>${CONFIG.coinsPerPosition[0]} COINS</b> · 2nd <b>${CONFIG.coinsPerPosition[1]}</b> · 3rd <b>${CONFIG.coinsPerPosition[2]}</b><br>Top 3: 1 GEM every ${CONFIG.gemsTop3Every} races`,
+ ${card('','RACE REWARDS',`1st <b>${CONFIG.coinsPerPosition[0]} COINS</b> · 2nd <b>${CONFIG.coinsPerPosition[1]}</b> · 3rd <b>${CONFIG.coinsPerPosition[2]}</b><br>1 GEM every 3rd top-3 finish`,
  `<button class="btn2 teal" data-act="playNow">▶ PLAY RACE</button>`)}
- ${card('','POINTS & LEVEL',`You have <b>${fmt(save.points)} POINTS</b> · Level <b>${save.playerLevel}</b><br>Win races to earn more points`,
+ ${card('','POINTS & LEVEL',`You have <b>${fmt(save.points)} POINTS</b> · Level <b>${save.playerLevel}</b><br>Win races to earn points · Level up: +${CONFIG.levelUpCoins} COINS`,
  `<button class="btn2 blue" data-go="profile"> MY PROFILE</button>`)}
  </div>
  <div class="btn-row"><button class="btn2 blue" data-go="menu">◀ BACK</button></div>
@@ -225,13 +222,14 @@ function scrSettings(){
  <input type="range" id="setSound" min="0" max="100" value="${s.sound}">
  <span class="set-val" id="soundVal">${s.sound}%</span></div>
  <div class="set-row2"><label> GRAPHICS</label><div class="seg2">
- ${['low','medium','high'].map(g=>`<button class="btn2 ${s.graphics===g?'teal':'blue'}" data-act="graphics" data-id="${g}">${g.toUpperCase()}</button>`).join('')}
+ ${['auto','low','medium','high'].map(g=>`<button class="btn2 ${s.graphics===g?'teal':'blue'}" data-act="graphics" data-id="${g}">${g.toUpperCase()}</button>`).join('')}
  </div></div>
+ <div class="set-row2"><label></label><span class="tip2">AUTO adjusts quality for smooth play on this device. LOW / MEDIUM / HIGH stay fixed.</span><span></span></div>
  <div class="set-row2"><label> VIBRATION</label>
  <span class="set-val">${s.vibration?'ON':'OFF'}</span>
  <button class="toggle2 ${s.vibration?'on':''}" data-act="vibration" aria-label="Vibration"></button></div>
  <div class="set-row2"><label> CONTROLS</label>
- <span class="tip2">W/⬆ gas · S/⬇ brake · A D steer · F/Space NOS · C camera · T look back · R reset · ESC pause</span></div>
+ <span class="tip2">${CONTROLS}</span></div>
  <div class="btn-row">
  <button class="btn2 red" data-act="resetData"> RESET DATA</button>
  <button class="btn2 blue" data-go="menu">◀ BACK</button>
@@ -254,7 +252,7 @@ function buildHud(){
  <div id="hudMap"><div style="text-align:center;font-size:2.2vmin">MAP &nbsp; FINISH</div>
  <canvas id="miniMap" width="340" height="190"></canvas><div id="hudTurn">STRAIGHT ⬆</div></div>
  <div id="hudMsg"></div><div id="hudCount"></div>
- <div id="hudHint">W/⬆ GAS · S/⬇ BRAKE · A D STEER · F NOS · C CAMERA · T LOOK BACK · R RESET</div>
+ <div id="hudHint">${CONTROLS}</div>
  <div class="touch left"><button class="tbtn" id="boostBtn">⚡</button><div id="boostBar"><i id="boostFill" style="width:55%"></i></div><div class="steer-row"><button class="tbtn" id="tLeft">◀</button><button class="tbtn" id="tRight">▶</button></div></div>
  <div class="touch right"><button class="tbtn" id="gasBtn">▲</button><button class="tbtn" id="brakeBtn">▼</button></div>
  <div id="pauseOverlay"></div>
@@ -329,7 +327,7 @@ function beginRace(){
  loader.innerHTML=`<div class="race-loader-box"><div class="race-spinner"></div>
  <div class="race-loader-txt">LEVEL ${selectedLevel} — ${m.name.toUpperCase()}</div>
  <div class="race-info">${(CONFIG.trackLength(selectedLevel)*CONFIG.trackLenMult/1000).toFixed(1)} KM · ${CONFIG.trackCoins} COINS ON TRACK · WIN ${CONFIG.coinsPerPosition[0]} COINS</div>
- <div class="controls-box"><div class="controls-grid"><span><b>W / ↑</b> Gas</span><span><b>S / ↓</b> Brake</span><span><b>A D / ← →</b> Steer</span><span><b>F</b> NOS Boost</span><span><b>C</b> Camera</span><span><b>T</b> Look Back</span><span><b>R</b> Reset</span><span><b>Touch</b> Buttons</span></div></div>
+ <div class="controls-box"><div class="controls-grid"><span><b>W / ↑</b> Gas</span><span><b>S / ↓</b> Brake</span><span><b>A D / ← →</b> Steer</span><span><b>F / Space</b> NOS Boost</span><span><b>C</b> Camera</span><span><b>T</b> Look Back</span><span><b>R</b> Reset</span><span><b>P</b> Pause</span><span><b>Touch</b> Buttons</span></div></div>
  <div class="race-loader-bar"><i></i></div></div>`;
  app.appendChild(loader);
  const start=()=>{
@@ -337,7 +335,7 @@ function beginRace(){
  const hide=()=>{loader.style.opacity='0';setTimeout(()=>loader.remove(),250);};
  window.addEventListener('race-first-frame',hide,{once:true});
  setTimeout(()=>{window.removeEventListener('race-first-frame',hide);if(loader.isConnected)hide();},9000);
- startMusic('race'); startRace(selectedLevel,raceTheme);
+ startMusic('race'); startRaceAudio(); startRace(selectedLevel,raceTheme);
  };
  requestAnimationFrame(()=>requestAnimationFrame(start));
 }
@@ -348,16 +346,19 @@ function onFinish(res){
  let gems=0;
  save.racesPlayed++; if(pos===1)save.racesWon++;
  if(pos<=3){ save.top3Finishes++; if(save.top3Finishes%CONFIG.gemsTop3Every===0)gems=1; }
+ const oldLevel=save.playerLevel;
  save.coins+=coinReward; save.gems+=gems; save.points+=points;
  save.playerLevel=levelFromPoints(save.points);
+ const levelBonus=save.playerLevel>oldLevel?CONFIG.levelUpCoins*(save.playerLevel-oldLevel):0; // Step 6d level-up reward
+ save.coins+=levelBonus;
  const stars=pos===1?3:pos<=3?2:1;
  if(stars>(save.starsPerLevel[res.level]||0))save.starsPerLevel[res.level]=stars;
  if(!save.bestTimePerLevel[res.level]||res.time<save.bestTimePerLevel[res.level])save.bestTimePerLevel[res.level]=res.time;
  if(res.level>=save.unlockedLevel&&res.level<CONFIG.levels)save.unlockedLevel=res.level+1;
  persist();
- scrResult(res,coinReward,points,gems,stars);
+ scrResult(res,coinReward,points,gems,stars,levelBonus);
 }
-function scrResult(res,coinReward,points,gems,stars){
+function scrResult(res,coinReward,points,gems,stars,levelBonus){
  screen='result';
  const top3=res.results.slice(0,3);
  const order=[top3[1],top3[0],top3[2]].filter(Boolean);
@@ -378,7 +379,7 @@ function scrResult(res,coinReward,points,gems,stars){
  ${titleImg('result','Race Complete')}<p class="earned2"> You finished ${res.position}${['st','nd','rd'][res.position-1]||'th'}!</p>
  <div class="result-wrap">
  <div><div class="podium2">${podium}</div>
- <p class="earned2">You earned ${coinReward} coins · ${points} points${gems?` · ${gems} gem`:''} · ${'★'.repeat(stars)}</p></div>
+ <p class="earned2">You earned ${coinReward} coins · ${points} points${gems?` · ${gems} gem`:''}${levelBonus?` · LEVEL UP! +${levelBonus} coins`:''} · ${'★'.repeat(stars)}</p></div>
  <div class="panel2 board2"><table>${rows}</table></div>
  </div>
  <div class="btn-row">
@@ -391,7 +392,6 @@ function scrResult(res,coinReward,points,gems,stars){
 /* ---------- actions ---------- */
 const actions={
  soundToggle(){ toggleSound(); render(); },
- raceMap(){ sfx.click(); beginRace(); },
  playNow(){ selectedLevel=Math.min(save.unlockedLevel,CONFIG.levels); raceTheme=Math.floor(Math.random()*CONFIG.maps.length); sfx.click(); beginRace(); },
  startRace(){ sfx.click(); beginRace(); },
  replay(){ sfx.click(); beginRace(); },
@@ -416,7 +416,7 @@ const actions={
 };
 
 function render(){
- ({loading:scrLoading,menu:scrMenu,levels:scrLevels,racemap:scrRaceMap,shop:scrShop,
+ ({loading:scrLoading,menu:scrMenu,levels:scrLevels,shop:scrShop,
  garage:scrGarage,daily:scrDaily,rewards:scrRewards,profile:scrProfile,settings:scrSettings}[screen]||scrMenu)();
 }
 initRace(canvas,onHud,onFinish);

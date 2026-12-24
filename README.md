@@ -16,4 +16,4 @@ HTML5 jet ski racing game — plain HTML, CSS, JavaScript + Three.js (bundled, n
 - UI images are embedded as data URIs in `js/assets.js` so the repo is all text files.
 
 Change prices/rewards/difficulty/maps in `js/config.js`. Save data: browser localStorage.
-Controls: Arrow keys / A,D steer, Space boost, Esc pause. Mobile: touch buttons, landscape.
+Controls: W/Arrow gas, S brake, A,D steer, F/Space NOS boost, C camera, T look back, R reset, P pause. Mobile: touch buttons, landscape.
